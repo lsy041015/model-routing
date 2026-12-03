@@ -131,3 +131,31 @@ def refresh(db_path, track, prefix, argv):
         f.write('\n')
     print(f'wrote {len(rows)} variants to {db_path}')
     return rows
+
+
+# Quality floor per tier: the pick is the cheapest variant at or above it (see core/RULES.md).
+TIERS = (('standard', 'terminal_bench', 0.40), ('hard', 'terminal_bench', 0.50),
+         ('architecture', 'intelligence', 55), ('critical', 'terminal_bench', 0.59))
+
+
+def pick(rows):
+    """{tier: variant}: cheapest non-max reasoning variant meeting the tier's floor (ties: faster)."""
+    out = {}
+    for tier, key, floor in TIERS:
+        ok = [(v['cost_per_task'], v['sec_per_task'], k) for k, v in rows.items()
+              if v.get('effort') not in (None, 'max') and v.get('cost_per_task') is not None
+              and v.get('sec_per_task') is not None and (v.get(key) or 0) >= floor]
+        out[tier] = min(ok)[2] if ok else None
+    return out
+
+
+def print_picks(db_path):
+    """--pick: print each tier's pick from the stored rows in db_path (no network)."""
+    rows = json.load(open(db_path))['models']
+    picks = pick(rows)
+    for tier, key, floor in TIERS:
+        k = picks[tier]
+        v = rows.get(k) or {}
+        print(f"{tier:13} {key}>={floor:<5} {k or 'none: keep current allocation'!s:30} "
+              f"${v.get('cost_per_task')} {v.get('sec_per_task')}s TB {v.get('terminal_bench')} II {v.get('intelligence')}")
+    return picks

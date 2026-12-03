@@ -5,9 +5,19 @@ description: Pick the Claude model, effort level and subagent for a task before 
 
 # Model routing
 
-Find the task in the table, use its agent, then apply the difficulty overrides. Agents are this plugin's (`model-routing:<name>`). Load a reference file only when its trigger applies.
+Apply the session defaults, find the task in the table, use its agent, then apply the difficulty overrides. Agents are this plugin's (`model-routing:<name>`). Load a reference file only when its trigger applies.
+
+## 0. Session and delegation defaults
+
+- `/clear` after each finished task; `/compact` at about 300K tokens; never keep one session past a day.
+- Main does not do bulk reading: a lookup across 3 or more files, a log or large file, or any search sweep goes to `scout` / `reader`. Main keeps the decisions.
+- Independent pieces start in one message so they run at once: up to 5 read-only agents (`scout`, `reader`, `classifier`, `extractor`, `reviewer*`), up to 3 writing agents (`implementer*`, `architect`, `critical`, `writer`, `vision` when it edits), each writer with its own worktree when they share a repo.
+- After an implementation, start the review on a different agent right away; main reads the diff and runs the checks.
+- Brief: name the files and range to read, one job per agent. Ask for the conclusion with `path:line`, at most 200 words.
 
 ## 1. Pick by task
+
+Coding tiers use the cheapest variant at or above a quality floor (Standard Terminal-Bench >= 0.40, Hard >= 0.50, Architecture Intelligence Index >= 55, Critical Terminal-Bench >= 0.59; never `max`). `scripts/refresh.py --pick` recomputes them.
 
 | Task | Agent | Model / effort | Why |
 |---|---|---|---|
@@ -16,28 +26,31 @@ Find the task in the table, use its agent, then apply the difficulty overrides. 
 | Facts or summary from text already at hand: files, logs, pasted docs, a known URL | `reader` | haiku / high | No account tools needed; ~1/5 the cost of Sonnet medium with a lower hallucination rate. Thin or doubtful result: rerun on `extractor`. |
 | Facts found by searching mail, chat or drive, or following many web pages | `extractor` | sonnet / medium | Tool-call loops; Haiku scores far lower on tool workflows. |
 | Repeated agent tasks: investigation, triage, drafting replies | `extractor` | sonnet / medium | Well-defined repeat work rarely needs a bigger model. |
-| Bug fix, feature from a spec, 2-5 files, tests exist | `implementer` | sonnet / medium | Scoped work at half the Opus token price; medium first per claude.dev. Fails after one fix round: `implementer-hard`. |
+| Bug fix, feature from a spec, 2-5 files, tests exist (Standard) | `implementer` | sonnet / high | Cheapest variant over the Standard floor (Sonnet medium is below it). Fails after one fix round: `implementer-hard`. |
+| Standard code review, 2-5 files | `reviewer-lite` | sonnet / high | Same floor, no edits. Doubtful result: `reviewer`. |
 | Documents, slides, spreadsheets, reports | `writer` | sonnet / high | Fast iteration, strong eye for layout. Complex financial model or large source pile: `architect`. |
-| Standard code review, 2-5 files | `reviewer-lite` | sonnet / medium | Scoped diffs; under a quarter of the cost of Opus high. Doubtful result: `reviewer`. |
-| Debugging with unknown cause, concurrency, multi-process, cross-module, UI, no tests | `implementer-hard` | opus / high | Needs judgment and longer agentic loops. |
-| Hard review or audit | `reviewer` | opus / high | Same signals as above, no edits. |
-| Browser / computer use, screenshot- or image-heavy loops | `vision` | opus / medium | Long agentic loops over many images; Opus is built for these. |
-| Major refactor or migration, architecture planning, leading many subagents | `implementer-hard` with `effort: xhigh` | opus / xhigh | Opus xhigh first; `architect` (fable / medium) only after Opus xhigh fails twice. |
-| Deep research, scientific or quantitative analysis | `reviewer` with `effort: xhigh` (brief says read-only) | opus / xhigh | Same; `architect` read-only only after two failed rounds. |
-| Security, data-loss risk, production or hardware control, final release review | `implementer-hard` / `reviewer` with `effort: xhigh` | opus / xhigh | Opus xhigh first; `critical` (fable / high) only after Opus xhigh fails twice. |
+| Debugging with unknown cause, concurrency, multi-process, cross-module, no tests, performance (Hard) | `implementer-hard` | opus / medium | Cheapest variant over the Hard floor. One failed round: pass `effort: high`. |
+| Hard review or audit | `reviewer` | opus / medium | Same, no edits. Thin result: `effort: high`. |
+| Visual output: UI design, 3D modeling, CAD drawings | `implementer-hard` | opus / medium | Hard at minimum; never Haiku or Sonnet. Renders and looks at the result (section 2). |
+| Browser / computer use, screenshot- or image-heavy loops, checking rendered output | `vision` | opus / medium | Long agentic loops over many images, on the Hard-tier model. |
+| Major refactor or migration, architecture decision, leading a multi-step plan (Architecture) | `architect` | fable / medium | Cheapest variant over the Architecture floor; cheaper and faster than Opus xhigh at about the same Intelligence Index. |
+| Deep research, scientific or quantitative analysis | `architect` (brief says research, read-only) | fable / medium | Same. |
+| Security, data-loss risk, production paths (deploys, payments), final release review (Critical) | `implementer-hard` / `reviewer` with `effort: xhigh` | opus / xhigh | Cheapest variant over the Critical floor; `critical` (fable / high) only after Opus xhigh fails twice. |
 | Easy: 1-2 files, mechanical, one obvious answer | main session | - | A brief and its check cost more than the task. |
 
 Main session (not a subagent):
 - Default and "not sure yet": **Opus 5.5 / medium**.
 - Chat a person waits on: Sonnet 5.5 / low or medium (Haiku 5.5 for simple chat at volume).
-- Long unattended runs, or Opus high still falls short: Opus 5.5 / xhigh; Fable 5.2 / medium only after Opus xhigh fails twice.
+- Long unattended runs, or Opus high still falls short: Opus 5.5 / xhigh.
 
 ## 2. Difficulty overrides (hardest signal wins)
 
-- Any Critical signal (security, data loss, production/hardware control, release review) → Opus xhigh (`implementer-hard` / `reviewer` with `effort: xhigh`), whatever the table said; `critical` only after Opus xhigh fails twice. Critical means the change itself alters what reaches the hardware or production (command, stop or safety paths, deployed config); local benchmarks, profiling, read-only measurement and UI styling inside such a repo stay `implementer-hard` / `reviewer` at high.
-- A clear spec does not make work easy: performance optimization and migrations of 5 files or fewer that can be rolled back go to `implementer-hard`; migrations that change schemas or data or span several modules go to Opus xhigh (`implementer-hard` with `effort: xhigh`), then `architect` after two failed rounds.
-- Escalation chain: `implementer` / `reviewer-lite` (sonnet/medium) → `implementer-hard` / `reviewer` (opus/high) → same agents at opus/xhigh → after two failed Opus xhigh rounds: `architect` (fable/medium) for Architecture work, `critical` (fable/high) for Critical work.
-- Haiku agents only get work where a mistake is cheap to spot. Code edits, judgment calls and account-tool loops (mail, chat, drive) never go to Haiku. Haiku max is not used: per task it costs about half of Sonnet medium but takes ~3.7x as long.
+- Any Critical signal (security, data loss, production paths, release review) → `implementer-hard` / `reviewer` with `effort: xhigh`, whatever the table said; `critical` only after Opus xhigh fails twice. Critical means the change itself alters what reaches production; other work inside such a repo stays at its normal tier.
+- Hardware is an opt-in profile, off by default. Only when the user's rules turn it on, load `references/hardware.md`: changes that alter what reaches a physical device go the Critical path, with a mandatory independent review before any real-device test. With the profile off, rate device work by the normal signals. Agents never send commands to a real device, bus or remote host either way.
+- Visual output (UI design, 3D modeling, CAD drawings) is Hard at minimum. The worker renders it (screenshot, render, exported drawing), looks at the image and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
+- A clear spec does not make work easy: performance optimization and migrations of 5 files or fewer that can be rolled back go to `implementer-hard`; migrations that change schemas or data or span several modules go to `architect`.
+- Escalation chain: `implementer` / `reviewer-lite` (sonnet/high) → `implementer-hard` / `reviewer` (opus/medium, then `effort: high`) → `architect` (fable/medium) for Architecture, or the same Opus agents with `effort: xhigh` for Critical → after two failed Opus xhigh rounds: `critical` (fable/high).
+- Haiku agents only get work where a mistake is cheap to spot. Code edits, judgment calls, visual output and account-tool loops (mail, chat, drive) never go to Haiku.
 
 ## 3. Before and after delegating
 
@@ -47,13 +60,13 @@ Main session (not a subagent):
 
 ## 4. Limits
 
-- Past `high`, test the next model up at lower effort instead of raising effort.
-- At most 3 agents at once; parallel edits in one repo → one git worktree each.
-- Keep the main context lean: hand verbose reading to `scout`, keep main for decisions.
+- At most 5 read-only and 3 writing agents at once; parallel edits in one repo → one git worktree each.
+- Keep the main context lean: hand verbose reading to `scout` / `reader`, keep main for decisions.
 
 ## References (load on demand)
 
 - `references/escalation.md`: a result failed or looks weak; batch re-run strategy; brief template.
 - `references/costs.md`: comparing cost or speed; prices, benchmark tables, cache and context costs.
 - `references/switching.md`: changing the main session's model, mixing models, API compatibility when moving a request between models.
-- `references/measure.md`: choosing between models for a recurring workload on your own data.
+- `references/measure.md`: choosing between models for a recurring workload on your own data; `scripts/usage.py --tokens` for where the tokens went.
+- `references/hardware.md`: only when the user's rules turn the Hardware profile on.

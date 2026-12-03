@@ -22,19 +22,20 @@ Go one step at a time; stop at the first step that works.
 1. **Self-check.** Make sure the worker can run a check that fails on the wrong
    result. Send one fix round to the same agent (SendMessage), with the failing
    output.
-2. **Effort +1.** Same model, one effort level up: take it over in the main
-   session, or use the agent one level up on the same model
-   (there is no Sonnet high agent: for `implementer` / `reviewer-lite`
-   sonnet/medium, go to step 3).
-3. **Model +1.** sonnet/medium → `implementer-hard` / `reviewer` (opus/high).
-4. **Opus xhigh.** opus/high → the same agents with `effort: xhigh`. Architecture
-   and Critical work starts here.
-5. **Fable, only after Opus xhigh fails twice** on the same task (two fix rounds
-   that still miss the criteria): `architect` fable/medium for Architecture
-   work, `critical` fable/high for Critical work.
+2. **Effort +1.** Same agent, one effort level up: `implementer-hard` /
+   `reviewer` medium → `effort: high`. Sonnet agents already run at high: go
+   to step 3.
+3. **Tier +1.** `implementer` / `reviewer-lite` (sonnet/high) →
+   `implementer-hard` / `reviewer` (opus/medium, then high) → `architect`
+   (fable/medium) for Architecture work. Critical work starts on
+   `implementer-hard` / `reviewer` with `effort: xhigh`.
+4. **Fable high, only after Opus xhigh fails twice** on the same Critical task
+   (two fix rounds that still miss the criteria): `critical` (fable/high).
+5. **Still failing:** stop and report to the user.
 
-Opus xhigh costs about 2.5x high for +1.4 points on SWE-bench Pro, so keep it
-for Architecture and Critical work; Hard work stays at opus/high.
+Each tier is the cheapest variant over its quality floor (`scripts/refresh.py
+--pick`). Opus xhigh costs about 1.75x high per task for a small Terminal-Bench
+gain, so it is kept for Critical work; Hard work stays at opus/medium or high.
 
 ## Batches with automatic checks
 
