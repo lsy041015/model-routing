@@ -37,18 +37,22 @@ Reading the table:
 - Opus max vs xhigh: +1.7 intelligence, same Terminal-Bench, +66% cost, +56%
   time. Opus max is dominated by Fable 5.2 high.
 - Opus high vs Sonnet xhigh: same Terminal-Bench (0.566 vs 0.571), −15% cost,
-  −35% time. Hard work goes to Opus high, not Sonnet xhigh.
+  −35% time. A stuck Hard task moves to Opus high, not Sonnet xhigh.
 - Haiku max is no Sonnet substitute: half the cost of Sonnet medium, but tool
   workflows 0.354 vs 0.549 and 3.7x the time; below Sonnet high on
   Terminal-Bench (0.328 vs 0.439).
-- `implementer` / `reviewer-lite` run Sonnet medium, not high: −52% cost,
-  −42% time, Terminal-Bench 0.298 vs 0.439. Failures escalate to Opus high.
+- `implementer` / `reviewer-lite` run Sonnet high, the cheapest variant over the
+  Standard floor (Terminal-Bench >= 0.40); Sonnet medium (0.298) is below it.
+- `implementer-hard` / `reviewer` run Opus medium, the cheapest over the Hard
+  floor (>= 0.50): 0.525 at $2.45 vs Opus high 0.566 at $3.47.
+- `architect` (Fable medium) is the cheapest over the Architecture floor
+  (Intelligence Index >= 55): 56.4 at $3.80 and 406 s vs Opus xhigh 57.4 at
+  $6.05 and 945 s.
+- Critical floor (Terminal-Bench >= 0.59): Opus xhigh 0.596 at $6.05 beats
+  Fable high 0.596 at $9.08.
 - `reader` (Haiku high) vs `extractor` (Sonnet medium): −80% cost, hallucination
   0.389 vs 0.500, long-context 0.773 vs 0.763, 1.7x the time; tool workflows
   0.337 vs 0.549, so account-tool loops stay on Sonnet.
-- Fable low vs Opus high: −11% cost, −42% time, higher intelligence and tool
-  workflows, but Terminal-Bench 0.545 vs 0.566. Worth an A/B on your own hard
-  tasks (`measure.md`) before switching.
 
 Fable 5.1 is dominated at every effort by Fable 5.2 or Opus 5.5; do not use it.
 

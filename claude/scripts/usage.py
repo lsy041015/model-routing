@@ -2,18 +2,80 @@
 """Count Claude Code subagent runs by agent, model and effort from local transcripts.
 
 Usage: python3 -I claude/scripts/usage.py SINCE_ISO [CUTOFF_ISO] [--root DIR]
+       python3 -I claude/scripts/usage.py --tokens [DAYS=7] [--root DIR]
   SINCE   only runs that started at or after this time (e.g. 2026-11-18)
   CUTOFF  optional: split the counts into before/after (e.g. a rule change)
   --root  transcripts folder (default ~/.claude/projects)
+  --tokens  where the tokens went in the last DAYS, per agent (main session included)
 Each run is counted by its own start time, so long sessions spanning SINCE are included.
 """
-import collections, glob, json, os, sys
+import collections, datetime, glob, json, os, sys
+
+ROOT = sys.argv[sys.argv.index('--root') + 1] if '--root' in sys.argv else os.path.expanduser('~/.claude/projects')
+DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'routing.json')
+STANDARD = 'implementer'  # the Standard-tier agent; zero runs means Standard work lands on main or Opus
+
+
+def tokens(days):
+    """Per agent: calls, input-side tokens, share, average context, calls over 200K, output, est. API cost."""
+    cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)).isoformat()
+    cut_z = cut[:19]  # transcript timestamps end in Z, so compare the common prefix
+    price = {v['model']: (v['price_in'], v['price_out']) for v in json.load(open(DB))['models'].values()
+             if v.get('price_in') is not None}
+    agg = collections.defaultdict(lambda: [0, 0, 0, 0, 0.0])  # calls, input-side, output, >200K, $
+    sess = collections.Counter()
+    for path in glob.glob(os.path.join(ROOT, '*', '*.jsonl')) + glob.glob(os.path.join(ROOT, '*', '*', 'subagents', '*.jsonl')):
+        if os.path.getmtime(path) < datetime.datetime.fromisoformat(cut).timestamp():
+            continue
+        sub = os.sep + 'subagents' + os.sep in path
+        meta = path[:-6] + '.meta.json'
+        agent = ((json.load(open(meta)).get('agentType') or '?') if os.path.exists(meta) else '?') if sub else 'main'
+        sid = path.split(os.sep)[-3] if sub else os.path.basename(path)[:-6]
+        seen = {}
+        for line in open(path, errors='ignore'):
+            if '"usage"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            m = d.get('message') or {}
+            if isinstance(m, dict) and m.get('usage') and (d.get('timestamp') or '')[:19] >= cut_z:
+                seen[m.get('id')] = (m.get('model'), m['usage'])  # one message spans several lines
+        for model, u in seen.values():
+            cr, cw, i, o = (u.get(k) or 0 for k in ('cache_read_input_tokens', 'cache_creation_input_tokens',
+                                                     'input_tokens', 'output_tokens'))
+            pi, po = price.get(model, (0, 0))  # shortcut: flat list price, ignores Haiku's >100K rate
+            a = agg[agent]
+            a[0] += 1; a[1] += cr + cw + i; a[2] += o; a[3] += cr + cw + i > 200000
+            a[4] += (cr * 0.1 * pi + cw * 1.25 * pi + i * pi + o * po) / 1e6
+            sess[sid] += cr + cw + i
+    if not agg:
+        print(f'no assistant messages in the last {days} days under {ROOT}')
+        return
+    tot = sum(a[1] for a in agg.values()) or 1
+    print(f'last {days} days: input-side {tot / 1e6:.1f}M tokens, est. API cost ${sum(a[4] for a in agg.values()):.0f}')
+    print(f"{'agent':32} calls  input-M share avg-ctx-K >200K  out-M  est-$")
+    for k, a in sorted(agg.items(), key=lambda kv: -kv[1][1]):
+        print(f'{k:32} {a[0]:5} {a[1] / 1e6:8.1f} {100 * a[1] / tot:4.0f}% {a[1] / a[0] / 1e3:9.0f} '
+              f'{a[3]:5} {a[2] / 1e6:6.2f} {a[4]:6.0f}')
+    sid, n = sess.most_common(1)[0]
+    print(f'heaviest session {sid[:8]} (main + its subagents): {100 * n / tot:.0f}% of input-side tokens')
+    if n > 0.5 * tot:
+        print('WARNING: one session holds over half the tokens - hand it off and start a fresh session')
+    if not any(k.split(':')[-1] == STANDARD for k in agg):
+        print(f'WARNING: no {STANDARD} (Standard tier) runs - Standard work is going to main or to a bigger model')
+
+
+if '--tokens' in sys.argv:
+    i = sys.argv.index('--tokens') + 1
+    tokens(int(sys.argv[i]) if i < len(sys.argv) and sys.argv[i].isdigit() else 7)
+    sys.exit()
 
 args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] != '--root']
 if not args:
     sys.exit(__doc__)
 SINCE, CUT = args[0], (args[1] if len(args) > 1 else None)
-ROOT = sys.argv[sys.argv.index('--root') + 1] if '--root' in sys.argv else os.path.expanduser('~/.claude/projects')
 
 
 def read(path):

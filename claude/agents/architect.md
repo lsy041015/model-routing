@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Escalation only, medium effort, Fable. Use after Opus xhigh (implementer-hard with effort xhigh) has failed twice on major refactors or migrations, architecture planning, leading a multi-step plan, deep research, or scientific and quantitative analysis. Implements, plans or researches per the brief.
+description: First pick for Architecture work at medium effort, Fable - architecture decisions, major refactors, migrations that change schemas or data or span several modules, leading a multi-step plan, deep research, or scientific and quantitative analysis. Also takes a Hard task that still fails after one fix round. Implements, plans or researches per the brief. Not for Critical work (that starts on implementer-hard or reviewer with effort xhigh) and not for everyday changes.
 model: fable
 effort: medium
 ---

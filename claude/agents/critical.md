@@ -1,6 +1,6 @@
 ---
 name: critical
-description: Escalation only, high effort, Fable. Use after Opus xhigh (implementer-hard / reviewer with effort xhigh) has failed twice on security, data-loss risk, production or hardware control paths or final release review; implements or reviews per the brief.
+description: Escalation only, high effort, Fable. Critical work (production paths such as deploys and payments, security, data-loss risk, final release review, and Hardware work when that profile is on) starts on implementer-hard or reviewer with effort xhigh (Opus). Use this only after Opus xhigh failed twice on the same task (two fix rounds still missing the criteria); implements or reviews per the brief.
 model: fable
 effort: high
 disallowedTools: Agent

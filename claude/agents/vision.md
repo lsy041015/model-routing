@@ -1,6 +1,6 @@
 ---
 name: vision
-description: Browser, computer-use and image-heavy work at medium effort, Opus. Use for long agentic loops over screenshots or images - checking a UI in a browser, walking a web flow, comparing rendered output, reading diagrams or charts.
+description: Browser, computer-use and image-heavy work at medium effort, Opus. Use for long agentic loops over screenshots or images - checking a UI in a browser, walking a web flow, comparing rendered output, reading diagrams or charts. Also the visual check of UI, 3D or CAD output built by implementer-hard: open the render or drawing and compare it with the brief. Same Hard-tier model as implementer-hard; never Haiku or Sonnet.
 model: opus
 effort: medium
 disallowedTools: Agent
@@ -18,5 +18,5 @@ or do, and what counts as done.
 - Edit files only if the brief lists them as allowed.
 
 Report: each step and what you observed, the final state with the screenshot
-or file paths, anything that differed from the expected result, and open
+or file paths (main opens those images itself), anything that differed from the expected result, and open
 questions.

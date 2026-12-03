@@ -10,46 +10,70 @@
 
 서브에이전트를 쓰다 보니 파일 하나 찾는 일까지 제일 비싼 모델로 돌리고 있더라고요. 그래서 어떤 일에 어떤 모델이 맞는지
 표로 정리하고, 그 표를 따르는 에이전트를 플러그인으로 묶었어요. 제 작업에서 매일 켜 두고 씁니다. 플러그인마다 자기 회사
-모델만 쓰고, 난이도 기준과 위임 체크리스트, 승급 순서는 [`core/RULES.md`](core/RULES.md)에서 같이 써요.
+모델만 쓰고, 세션 기본값, 난이도 기준, 위임 체크리스트, 승급 순서는 [`core/RULES.md`](core/RULES.md)에서 같이 써요.
+
+### 기본
 
 | 등급 | 쓰는 곳 | Claude Code | Codex |
 |---|---|---|---|
-| T0 탐색 | 파일, 심볼, 설정, 로그 찾기 | `scout` haiku / low | `scout` terra / low |
-| T1 읽기 | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실 뽑기 | `reader` haiku / high | `reader` terra / high |
-| T2 범위 작업 | 메일·채팅·드라이브 조사, 테스트 있는 2-5개 파일 수정·리뷰 | `extractor`, `implementer`, `reviewer-lite` sonnet / medium | sol / medium |
-| T3 어려움 | Hard: 원인 불명, 동시성, 모듈 경계, UI, 테스트 없음, 성능 | `implementer-hard`, `reviewer` opus / high | `implementer-hard`, `reviewer` sol / high |
-| T4 최상 | Architecture, Critical (운영·하드웨어 제어, 보안, 데이터 손실, 릴리스) | 같은 에이전트, opus / xhigh | `implementer-xhigh`, `reviewer-xhigh` sol / xhigh |
-| T5 승급 | 같은 작업에서 T4가 두 번 실패한 뒤에만 | `architect` / `critical` fable | `astra-hard` / `architect` astra |
+| 탐색 | 파일, 심볼, 설정, 로그 찾기 | `scout` haiku / low | `scout` terra / low |
+| 읽기 | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실 뽑기 | `reader` haiku / high | `reader` terra / high |
+| 도구 조사 | 메일·채팅·드라이브, 여러 웹 페이지 조사 | `extractor` sonnet / medium | `extractor` sol / medium |
+| Standard | 테스트 있는 2-5개 파일 수정·리뷰 | `implementer`, `reviewer-lite` sonnet / high | `implementer`, `reviewer-lite` terra / high |
+| Hard | 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 시각 결과물 | `implementer-hard`, `reviewer` opus / medium (한 번 실패하면 high) | `implementer-hard`, `reviewer` sol / medium |
+| Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect` fable / medium | `implementer-xhigh`, `reviewer-xhigh` sol / xhigh |
+| Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard` astra / high |
+| 승급 | 같은 작업에서 Critical 첫 선택이 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+
+Standard부터 Critical까지는 "품질 하한을 넘는 것 중 가장 싼 변형"으로 골라요. Standard는 Terminal-Bench 0.40 이상,
+Hard는 0.50 이상, Architecture는 지능 지수 55 이상, Critical은 Terminal-Bench 0.59 이상이에요. 값이 같으면 빠른 쪽,
+`max`는 고르지 않아요. `scripts/refresh.py --pick`이 저장된 숫자로 다시 계산해 줘요.
+
+### Hardware 프로필 (기본은 꺼져 있어요)
+
+| 등급 | 쓰는 곳 | Claude Code | Codex |
+|---|---|---|---|
+| Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / xhigh, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 따로 띄운 `astra-hard`가 리뷰 |
+| 승급 | Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
 
 할 수 있는 것:
 
+- **세션 기본값** — 작업 하나 끝나면 `/clear`, 300K 토큰 근처에서 `/compact`, 하루 넘긴 세션은 안 써요. 파일 3개 이상 훑기나
+  로그, 검색은 메인이 직접 안 하고 `scout`/`reader`에 맡겨요. 서로 독립인 일은 한 메시지에서 같이 띄우고(읽기 전용 5개,
+  쓰기 3개까지, 쓰는 쪽은 worktree를 따로), 구현이 끝나면 바로 다른 에이전트로 리뷰를 돌려요. 브리프에는 읽을 파일과 범위를
+  적고, 결론은 `path:line`으로 200단어 안에 받아요. 사실 모델 고르기보다 이쪽이 토큰을 더 많이 아껴 줘요.
 - **작업에 맞는 모델 고르기** — 탐색은 가장 싼 모델, 범위가 정해진 수정은 중간 모델, 원인 불명이나 운영 경로는 강한 모델로
   보내요. 1-2개 파일짜리 쉬운 일은 위임하지 않고 메인 세션에서 끝내요.
 - **위임 체크리스트** — 맡기기 전에 목표, 성공 기준, 비목표, 허용 파일, 돌려 볼 검사 명령을 정하고, 끝나면 diff와 검사를 직접
   확인해요. 검사 명령이 없으면 맡기지 않아요.
-- **단계별 승급** — 실패하면 같은 워커에게 한 번 더 고치게 하고, 그다음 한 등급 위로, 가장 비싼 모델은 두 번 실패한 뒤에만 써요.
-  `max`는 사용자가 이름으로 부를 때만 써요.
+- **단계별 승급** — 실패하면 같은 워커에게 한 번 더 고치게 하고, 그다음 추론강도 한 단계, 그다음 한 등급 위로 올려요.
+  가장 비싼 모델은 두 번 실패한 뒤에만 써요. `max`는 사용자가 이름으로 부를 때만 써요.
+- **시각 결과물** — UI 디자인, 3D 모델링, CAD 도면은 최소 Hard로, Hard 등급 모델에 맡겨요. 싼 모델에는 안 보내요. 워커가
+  결과를 렌더해서 이미지를 직접 보고 경로를 알려 주면, 메인도 그 이미지를 직접 열어 봐요. 제작으로 가는 CAD는 Hardware
+  프로필로 넘기고 치수표를 숫자로 확인해요.
 - **벤치마크 갱신** — `scripts/refresh.py`가 [Artificial Analysis](https://artificialanalysis.ai)에서 지능 지수, Terminal-Bench,
   환각률, 작업당 비용과 시간을 다시 가져와요.
-- **실제 사용량 집계** — `scripts/usage.py`가 이 PC의 기록을 읽어서 서브에이전트가 어떤 모델과 추론강도로 몇 번 돌았는지 보여 줘요.
+- **실제 사용량 집계** — `scripts/usage.py`가 이 PC의 기록을 읽어서 서브에이전트가 어떤 모델과 추론강도로 몇 번 돌았는지,
+  `--tokens`로는 토큰이 어느 에이전트에서 나갔는지 보여 줘요.
 
 만들면서 신경 쓴 것도 몇 가지 있어요.
 
 - 숫자는 다 AA 기준이에요. Claude Opus xhigh는 high보다 작업당 1.75배 비싸고($6.05 vs $3.47) Terminal-Bench는 0.03 높아요
-  (0.596 vs 0.566). 그래서 xhigh는 Architecture와 Critical에만 써요.
-- Codex sol은 xhigh가 high보다 Terminal-Bench가 오히려 낮아요(0.561 vs 0.586, 비용은 16% 더). 그래서 Hard는 sol high로 돌리고,
-  xhigh는 Architecture·Critical 첫 시도에만 남겨 뒀어요. Hard가 막히면 xhigh를 건너뛰고 바로 astra로 올려요.
+  (0.596 vs 0.566). 그래서 xhigh는 Critical에만 써요. Architecture는 Fable medium이 지능 지수는 비슷한데(56.4 vs 57.4)
+  더 싸고($3.80 vs $6.05) 빨라서 그쪽으로 보내요.
+- Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.419, $0.26)로 내려가고, Hard는 sol medium, Critical은
+  astra high가 돼요. sol high는 맡는 역할이 없어서 Hard가 막히면 바로 한 등급 위로 올려요.
 - 추출과 요약은 환각률이 낮은 쪽으로 보냈어요. Haiku high 0.389, Codex terra high 0.370이고, Opus는 0.64~0.67이에요.
-- Critical은 "변경이 하드웨어나 운영에 닿는 것"만이에요. 로봇 저장소 안이라도 로컬 벤치마크, 프로파일링, 읽기 전용 측정,
-  UI 스타일 작업은 Hard로 둬요. 저장소 이름만 보고 다 Critical로 올리는 일을 막으려고 넣었어요.
+- Critical은 "변경이 운영에 닿는 것"만이에요. 장비 제어는 Hardware 프로필로 따로 뺐어요. 장비를 안 다루는 사람에게는
+  필요 없는 규칙이라 기본은 꺼 두고, 켜더라도 시뮬레이션, 로컬 벤치마크, 측정, UI 작업은 Hard로 남겨요.
 - Codex 사용량은 rollout 파일이 아니라 `state_<n>.sqlite`에서 읽어요. 지금 Codex는 서브에이전트 기록을 DB에 두기 때문에,
-  파일만 읽으면 329건 중 1건만 잡혔어요.
+  파일만 읽으면 329건 중 1건만 잡혔어요. 호출 단위 토큰은 DB에 없어서 `--tokens`만 rollout 파일을 읽어요.
 
 ## 구성
 
 | 경로 | 내용 |
 |---|---|
-| `core/` | 공통 규칙, AA 수집 코드 `aa.py`, 그걸 각 플러그인에 복사하는 `sync.py` |
+| `core/` | 공통 규칙, Hardware 프로필 `profiles/hardware.md`, AA 수집 코드 `aa.py`, 이걸 각 플러그인에 복사하는 `sync.py` |
 | `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `routing/routing.json` |
 | `codex/` | Codex 플러그인: 스킬, 역할 파일 11개 + `install.sh`, `routing/gpt_rows.json` |
 
@@ -63,14 +87,14 @@
 | `classifier` | haiku | medium | 짧은 항목 여러 개 분류, 태깅, 필드 추출 |
 | `reader` | haiku | high | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실이나 요약 |
 | `extractor` | sonnet | medium | 메일, 채팅, 드라이브, 여러 웹 페이지 조사 (읽기 전용) |
-| `implementer` | sonnet | medium | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
-| `reviewer-lite` | sonnet | medium | Standard 리뷰, 수정 없음 |
+| `implementer` | sonnet | high | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
+| `reviewer-lite` | sonnet | high | Standard 리뷰, 수정 없음 |
 | `writer` | sonnet | high | 문서, 슬라이드, 스프레드시트, 보고서 |
-| `implementer-hard` | opus | high (Architecture / Critical은 xhigh) | Hard 수정: 원인 불명, 동시성, 모듈 경계, UI, 테스트 없음, 성능 |
-| `reviewer` | opus | high (Architecture / Critical은 xhigh) | Hard 리뷰, 감사, 버그 찾기, 수정 없음 |
-| `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업 |
-| `architect` | fable | medium | Architecture 승급, Opus xhigh가 두 번 실패한 뒤에만 |
-| `critical` | fable | high | Critical 승급, Opus xhigh가 두 번 실패한 뒤에만 |
+| `implementer-hard` | opus | medium (한 번 실패하면 high, Critical·Hardware는 xhigh) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, UI·3D·CAD |
+| `reviewer` | opus | medium (한 번 실패하면 high, Critical·Hardware는 xhigh) | Hard 리뷰, 감사, 버그 찾기, 수정 없음 |
+| `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업, 렌더 결과 확인 |
+| `architect` | fable | medium | Architecture 첫 선택: 아키텍처 결정, 대형 리팩터, 마이그레이션, 깊은 조사 |
+| `critical` | fable | high | Critical·Hardware 승급, Opus xhigh가 두 번 실패한 뒤에만 |
 | 메인 세션 | opus | medium | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## Codex CLI
@@ -80,14 +104,14 @@
 | `scout` | gpt-6.1-terra | low | read-only | 파일, 심볼, 호출처, 설정 찾기 |
 | `reader` | gpt-6.1-terra | high | read-only | 가진 텍스트에서 사실이나 요약 |
 | `extractor` | gpt-6.2-sol | medium | read-only | 메일, 채팅, 드라이브, 여러 웹 페이지 조사 |
-| `implementer` | gpt-6.2-sol | medium | workspace-write | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
-| `reviewer-lite` | gpt-6.2-sol | medium | read-only | Standard 리뷰, 수정 없음 |
-| `implementer-hard` | gpt-6.2-sol | high | workspace-write | Hard 수정 (첫 시도) |
-| `reviewer` | gpt-6.2-sol | high | read-only | Hard 리뷰 (첫 시도) |
-| `implementer-xhigh` | gpt-6.2-sol | xhigh | workspace-write | Architecture, Critical 수정 (첫 시도) |
-| `reviewer-xhigh` | gpt-6.2-sol | xhigh | read-only | Architecture, Critical 리뷰 (첫 시도) |
-| `astra-hard` | gpt-6.2-astra | high | workspace-write | Hard 승급, sol high가 두 번 실패한 뒤에만 |
-| `architect` | gpt-6.2-astra | xhigh | workspace-write | Architecture, Critical 승급, sol xhigh가 두 번 실패한 뒤에만 |
+| `implementer` | gpt-6.1-terra | high | workspace-write | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
+| `reviewer-lite` | gpt-6.1-terra | high | read-only | Standard 리뷰, 수정 없음 |
+| `implementer-hard` | gpt-6.2-sol | medium | workspace-write | Hard 수정, UI·3D·CAD 포함 |
+| `reviewer` | gpt-6.2-sol | medium | read-only | Hard 리뷰 |
+| `implementer-xhigh` | gpt-6.2-sol | xhigh | workspace-write | Architecture 수정 (첫 선택) |
+| `reviewer-xhigh` | gpt-6.2-sol | xhigh | read-only | Architecture 리뷰 (첫 선택) |
+| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical·Hardware 첫 선택, sol xhigh가 두 번 실패한 Architecture 승급 |
+| `architect` | gpt-6.2-astra | xhigh | workspace-write | 승급, astra high가 두 번 실패한 뒤에만 |
 | 메인 세션 | gpt-6.2-sol | medium | - | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## 설치
@@ -117,25 +141,47 @@ sh codex/install.sh        # 클론한 폴더에서: 역할 파일을 ~/.codex/a
 ```
 
 Codex 플러그인은 서브에이전트를 등록할 수 없어서, `install.sh`가 `codex/agents/*.toml`을 `$CODEX_HOME/agents`로 복사해요.
-이미 있는 파일은 `--force`를 줄 때만 덮어써요. `config.toml`에 넣을 `[agents]` 블록은 화면에 출력만 하고, `config.toml`은
-직접 고치지 않아요. 메인 세션은 `gpt-6.2-sol` medium을 추천해요. 규칙을 항상 켜 두려면 `~/.codex/AGENTS.md`에
+이미 있는 파일은 `--force`를 줄 때만 덮어써요. 이전 버전 역할 파일이 있으면 모델이 바뀌었으니 `--force`로 다시 까세요.
+`config.toml`에 넣을 `[agents]` 블록은 화면에 출력만 하고, `config.toml`은 직접 고치지 않아요. 메인 세션은
+`gpt-6.2-sol` medium을 추천해요. 규칙을 항상 켜 두려면 `~/.codex/AGENTS.md`에
 `Before spawning a subagent, follow the model-routing skill.` 한 줄을 넣으세요.
+
+### Hardware 프로필 켜기
+
+로봇, 장비, 펌웨어처럼 실제 장비로 값을 보내는 코드를 다룬다면 규칙 파일(Claude는 `~/.claude/CLAUDE.md`,
+Codex는 `~/.codex/AGENTS.md`)에 한 줄만 넣으세요.
+
+```
+model-routing: Hardware profile on.
+```
+
+켜면 장비로 가는 값이 바뀌는 변경은 Critical 첫 선택으로 시작하고, 실제 장비 시험 전에 다른 리뷰어가 Critical 수준으로
+체크리스트(리밋과 포화, 비상 정지, 타임아웃과 링크 끊김, 단위와 좌표계, 모든 실패가 정지로 끝나는지)를 확인해요.
+에이전트는 실제 장비, 버스, 원격 호스트로 명령을 보내지 않고, 실제 장비 시험은 사람이 승인하고 직접 돌려요.
+자세한 기준은 [`core/profiles/hardware.md`](core/profiles/hardware.md)에 있어요.
 
 ## 측정
 
 ```
 python3 -I claude/scripts/usage.py 2026-11-01 [CUTOFF]   # ~/.claude/projects
+python3 -I claude/scripts/usage.py --tokens 7            # 최근 7일 토큰이 어느 에이전트에서 나갔는지
 python3 -I codex/scripts/usage.py 2026-11-01 [CUTOFF]    # ~/.codex/state_<n>.sqlite
+python3 -I codex/scripts/usage.py --tokens 7             # 같은 보기, rollout 파일 기준
 python3 -I <plugin>/scripts/refresh.py --dry-run         # AA 숫자 다시 받기
+python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 등급별 선택 다시 계산 (네트워크 안 씀)
 ```
 
 `CUTOFF`를 주면 규칙을 바꾸기 전과 후로 나눠서 보여 줘요. Claude는 출력 토큰, Codex는 Codex가 기록한 입력+출력 합계를 세요.
+`--tokens`는 에이전트별 호출 수, 입력 쪽 토큰과 비중, 호출당 평균 컨텍스트, 200K 넘은 호출 수, 출력, 추정 API 비용을 보여 줘요.
+세션 하나가 토큰 절반 넘게 먹고 있거나 Standard 에이전트(`implementer`)가 한 번도 안 돌았으면 경고도 띄워요.
 
 ## 아쉬운 점
 
 - AA 숫자는 API 가격과 공개 벤치마크라서 제 작업과 똑같지는 않아요. 자주 하는 일이라면 결과를 확인할 수 있는 실제 작업 몇 개를
   두 모델로 돌려 보고 점수와 비용을 비교하는 게 정확해요.
-- `writer`와 `vision`은 AA에 맞는 벤치마크(문서 작성, 컴퓨터 사용)가 없어서 숫자로 검증하지 못했어요.
+- `writer`와 `vision`, 그리고 UI·3D·CAD 결과물은 AA에 맞는 벤치마크가 없어서 숫자로 검증하지 못했어요. 그래서 렌더해서 직접
+  보는 확인 절차로 메워요.
+- `--tokens`의 비용은 정가로 어림한 값이에요. Haiku의 100K 초과 단가나 Codex 캐시 단가는 정확히 반영하지 않아요.
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로 부르는
   앱에서는 지침으로만 막혀요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"로 멈춰요. 틀린 숫자를 쓰지는 않아요.
