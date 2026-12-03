@@ -14,7 +14,7 @@ description = "Facts via mail/Slack/Drive or many web pages. gpt-6.2-sol medium.
 config_file = "agents/extractor.toml"
 
 [agents.implementer]
-description = "Standard code change: 2-5 files, clear spec, tests. gpt-6.1-terra high."
+description = "Standard code change: 2-5 files, clear spec, tests. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard. gpt-6.1-terra high."
 config_file = "agents/implementer.toml"
 
 [agents.implementer-hard]
@@ -22,11 +22,11 @@ description = "Hard code change, incl. visual output (UI, 3D, CAD). gpt-6.2-sol 
 config_file = "agents/implementer-hard.toml"
 
 [agents.reviewer-lite]
-description = "Standard review, no edits. gpt-6.1-terra high."
+description = "Standard review, no edits; thin result: reviewer. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard. gpt-6.1-terra high."
 config_file = "agents/reviewer-lite.toml"
 
 [agents.reviewer]
-description = "Hard review, no edits. gpt-6.2-sol medium."
+description = "Hard review, no edits; thin result: reviewer-high. gpt-6.2-sol medium."
 config_file = "agents/reviewer.toml"
 
 [agents.implementer-high]
@@ -34,17 +34,17 @@ description = "Architecture code change (first pick); a Hard task still failing 
 config_file = "agents/implementer-high.toml"
 
 [agents.reviewer-high]
-description = "Architecture review, no edits (first pick); a thin Hard review. gpt-6.2-sol high."
+description = "Architecture review, no edits (first pick); a thin Hard review; two thin rounds: reviewer-critical. gpt-6.2-sol high."
 config_file = "agents/reviewer-high.toml"
 
 [agents.astra-hard]
-description = "Critical and Hardware implementation, first pick; escalation after implementer-high/reviewer-high failed twice. gpt-6.2-astra high."
+description = "Critical and Hardware implementation, first pick; escalation after implementer-high failed twice. Implementation only, never reviews. gpt-6.2-astra high."
 config_file = "agents/astra-hard.toml"
 
 [agents.reviewer-critical]
-description = "Independent Critical and Hardware review, read-only, Hardware checklist. gpt-6.2-astra high."
+description = "Independent Critical and Hardware review (first pick), read-only, Hardware checklist; end of every review chain, then stop and report. gpt-6.2-astra high."
 config_file = "agents/reviewer-critical.toml"
 
 [agents.architect]
-description = "Escalation only: after astra-hard failed twice on the same task. gpt-6.2-astra xhigh."
+description = "Escalation only: after astra-hard failed twice on the same task (Hard or Architecture via implementer-high, or Critical/Hardware). Implementation only, never reviews. gpt-6.2-astra xhigh."
 config_file = "agents/architect.toml"

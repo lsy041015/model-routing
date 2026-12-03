@@ -29,7 +29,7 @@ task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 | Hard | Terminal-Bench >= 0.50 | opus / medium (then high, then xhigh) | sol / medium (then sol / high) |
 | Architecture | Intelligence Index >= 54 | fable / medium | sol / high |
 | Critical | Terminal-Bench >= 0.59 | opus / xhigh | astra / high |
-| Escalation | after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
+| Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
 
 ## Difficulty (hardest signal wins)
 
@@ -38,7 +38,7 @@ task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 - **Hard**: any of unknown root cause, distributed or multi-process systems, concurrency, crosses modules or more than 5 files, no tests, visual output (see below), performance optimization, a reversible migration of 5 files or fewer.
 - **Architecture**: architecture decisions, major refactors, migrations that change schemas or data or span several modules.
 - **Critical**: production paths (deploys, payments), security, data-loss risk, final release review. Overrides every other signal. Critical means the change itself alters what reaches production (deployed code or config, payment or auth paths); working inside such a repository is not enough.
-- **Device floor** (always on, profile or not): any change to what reaches a physical device (command values, stop/safety paths, limits, firmware, control timing, calibration, device buses) is at least Hard even when the Hardware profile is off; with the profile on it is Hardware.
+- **Device floor** (always on, profile or not): any change to what reaches a physical device (command values, stop/safety paths, limits, firmware, control timing, calibration, device buses) is at least Hard even when the Hardware profile is off; with the profile on it is Hardware. A UI control that sends commands or limits to a device (an e-stop handler, a velocity slider's limit) counts; only UI styling stays Hard.
 - **Hardware** (opt-in, off by default): the change alters what reaches a physical device. Same column as Critical. See [`profiles/hardware.md`](profiles/hardware.md).
 
 ## Task type x difficulty
@@ -73,13 +73,28 @@ Benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight
   sure it can run the check), then the next step of the task's chain. "Failed
   twice" means two fix rounds that still miss the criteria. At the end of every
   chain: stop and report to the user.
-  - Claude Hard: opus medium -> opus high -> opus xhigh -> after opus xhigh failed twice: fable high.
-  - Claude Architecture: fable medium -> after two failed rounds: fable high (effort step on the same model) -> stop.
-  - Claude Critical / Hardware: opus xhigh -> after two failures: fable high -> stop.
-  - Codex Standard -> Hard -> Architecture: terra high -> sol medium -> sol high (also the Architecture pick) -> astra high -> after astra high failed twice: astra xhigh -> stop.
-  - Codex Critical / Hardware: astra high -> after two failures: astra xhigh -> stop.
+  - Reviews never escalate to a write-capable agent: every review step stays on
+    a read-only reviewer.
+  - Claude implementation, Hard: opus medium -> opus high -> opus xhigh -> after opus xhigh failed twice: fable high (`critical`) -> stop.
+  - Claude implementation, Architecture: fable medium (`architect`) -> after two failed rounds: fable high (`critical`, effort step on the same model) -> stop.
+  - Claude implementation, Critical / Hardware: opus xhigh -> after two failures: fable high (`critical`) -> stop.
+  - Claude reviews: sonnet high (`reviewer-lite`) -> `reviewer` opus medium -> high -> xhigh -> `reviewer` with model fable, effort high -> stop. Critical / Hardware reviews start at `reviewer` xhigh, then fable high, then stop. Architecture reviews: `reviewer` with model fable, effort medium -> effort high -> stop.
+  - Codex implementation: terra high -> sol medium -> sol high (also the Architecture pick) -> astra high (`astra-hard`) -> after astra high failed twice: astra xhigh (`architect`) -> stop.
+  - Codex implementation, Critical / Hardware: astra high -> after two failures: astra xhigh -> stop.
+  - Codex reviews: terra high (`reviewer-lite`) -> sol medium (`reviewer`) -> sol high (`reviewer-high`, also the Architecture review pick) -> astra high (`reviewer-critical`, read-only, also the first pick for Critical and Hardware reviews) -> stop.
   - Standard work on Claude (sonnet high) moves to the Hard chain.
-- **Batch with automatic checks**: run everything at the low tier, re-run only the failures one tier up.
+- **Batch with automatic checks**: run everything at the low tier, re-run only the failures one tier up. Never for Critical, Hardware or device-floor work; those start on their own tier.
+
+## Agent safety rule
+
+Every agent file in both plugins carries one rule. Agents never send commands
+to a real device, robot or device bus, and never log into or run commands on
+another machine (ssh, remote shell, a device's web or API endpoint), even if
+the brief asks for it; a task that needs that stops and reports. In agents that
+can edit or run commands, this rule wins over any other permission in the agent
+file or the brief; they run offline tests or simulation only, and deploys are
+run by the user or the main session (the agent prepares the change and the
+exact command).
 
 ## Limits
 
