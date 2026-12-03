@@ -22,20 +22,22 @@ Go one step at a time; stop at the first step that works.
 1. **Self-check.** Make sure the worker can run a check that fails on the wrong
    result. Send one fix round to the same agent (SendMessage), with the failing
    output.
-2. **Effort +1.** Same agent, one effort level up: `implementer-hard` /
-   `reviewer` medium → `effort: high`. Sonnet agents already run at high: go
-   to step 3.
-3. **Tier +1.** `implementer` / `reviewer-lite` (sonnet/high) →
-   `implementer-hard` / `reviewer` (opus/medium, then high) → `architect`
-   (fable/medium) for Architecture work. Critical work starts on
-   `implementer-hard` / `reviewer` with `effort: xhigh`.
-4. **Fable high, only after Opus xhigh fails twice** on the same Critical task
-   (two fix rounds that still miss the criteria): `critical` (fable/high).
-5. **Still failing:** stop and report to the user.
+2. **Next step of the task's chain.** "Failed twice" means two fix rounds that
+   still miss the criteria.
+   - Standard: `implementer` / `reviewer-lite` (sonnet/high, already at high) →
+     the Hard chain.
+   - Hard: `implementer-hard` / `reviewer` opus/medium → `effort: high` →
+     `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
+   - Architecture: `architect` (fable/medium) → after two failed rounds:
+     `critical` (fable/high, an effort step on the same model).
+   - Critical / Hardware: `implementer-hard` / `reviewer` with `effort: xhigh` →
+     after two failures: `critical` (fable/high).
+3. **End of the chain still failing:** stop and report to the user.
 
 Each tier is the cheapest variant over its quality floor (`scripts/refresh.py
 --pick`). Opus xhigh costs about 1.75x high per task for a small Terminal-Bench
-gain, so it is kept for Critical work; Hard work stays at opus/medium or high.
+gain, so it is the Critical first pick; Hard work reaches it only as an
+escalation step after medium and high failed.
 
 ## Batches with automatic checks
 

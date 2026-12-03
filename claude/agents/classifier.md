@@ -17,3 +17,4 @@ set or field schema, and the output format.
 - Write output only to the file the brief names, if any. Never edit code.
 
 End with counts per label and the ids you marked `unknown`.
+Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report.

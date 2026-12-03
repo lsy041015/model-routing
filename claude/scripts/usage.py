@@ -11,9 +11,14 @@ Each run is counted by its own start time, so long sessions spanning SINCE are i
 """
 import collections, datetime, glob, json, os, sys
 
+if '--root' in sys.argv and (sys.argv.index('--root') + 1 >= len(sys.argv) or sys.argv[sys.argv.index('--root') + 1].startswith('--')):
+    sys.exit('--root needs a folder, e.g. --root ~/.claude/projects')
 ROOT = sys.argv[sys.argv.index('--root') + 1] if '--root' in sys.argv else os.path.expanduser('~/.claude/projects')
 DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'routing.json')
 STANDARD = 'implementer'  # the Standard-tier agent; zero runs means Standard work lands on main or Opus
+# Cache-read price as a fraction of list input price, per references/costs.md "Cache read" column
+# (Haiku $0.01 of $0.10, Sonnet $0.10 of $2, Opus $0.20 of $4, Fable $0.20 of $8).
+CACHE_READ = {'haiku': 0.1, 'sonnet': 0.05, 'opus': 0.05, 'fable': 0.025}
 
 
 def tokens(days):
@@ -46,19 +51,21 @@ def tokens(days):
             cr, cw, i, o = (u.get(k) or 0 for k in ('cache_read_input_tokens', 'cache_creation_input_tokens',
                                                      'input_tokens', 'output_tokens'))
             pi, po = price.get(model, (0, 0))  # shortcut: flat list price, ignores Haiku's >100K rate
+            crx = next((v for f, v in CACHE_READ.items() if f in (model or '')), 0.1)
             a = agg[agent]
             a[0] += 1; a[1] += cr + cw + i; a[2] += o; a[3] += cr + cw + i > 200000
-            a[4] += (cr * 0.1 * pi + cw * 1.25 * pi + i * pi + o * po) / 1e6
+            # shortcut: cache write at a flat 1.25x (costs.md lists no write price); add it there to refine
+            a[4] += (cr * crx * pi + cw * 1.25 * pi + i * pi + o * po) / 1e6
             sess[sid] += cr + cw + i
     if not agg:
         print(f'no assistant messages in the last {days} days under {ROOT}')
         return
     tot = sum(a[1] for a in agg.values()) or 1
-    print(f'last {days} days: input-side {tot / 1e6:.1f}M tokens, est. API cost ${sum(a[4] for a in agg.values()):.0f}')
+    print(f'last {days} days: input-side {tot / 1e6:.1f}M tokens, est. API cost ${sum(a[4] for a in agg.values()):.2f}')
     print(f"{'agent':32} calls  input-M share avg-ctx-K >200K  out-M  est-$")
     for k, a in sorted(agg.items(), key=lambda kv: -kv[1][1]):
         print(f'{k:32} {a[0]:5} {a[1] / 1e6:8.1f} {100 * a[1] / tot:4.0f}% {a[1] / a[0] / 1e3:9.0f} '
-              f'{a[3]:5} {a[2] / 1e6:6.2f} {a[4]:6.0f}')
+              f'{a[3]:5} {a[2] / 1e6:6.2f} {a[4]:7.2f}')
     sid, n = sess.most_common(1)[0]
     print(f'heaviest session {sid[:8]} (main + its subagents): {100 * n / tot:.0f}% of input-side tokens')
     if n > 0.5 * tot:
@@ -110,6 +117,8 @@ for s in glob.glob(os.path.join(ROOT, '*', '*', 'subagents', '*.jsonl')):
     runs[key] += 1
     out[key] += tokens
 
+if not runs:
+    print(f'no subagent runs since {SINCE} under {ROOT}')
 total = sum(out.values()) or 1
 for side in sorted({k[0] for k in runs}):
     keys = [k for k in runs if k[0] == side]

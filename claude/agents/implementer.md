@@ -18,3 +18,4 @@ goal, success criteria, non-goals and allowed files.
 
 Report: changed files, each check with its command and result, any deviation
 from the brief, and open questions. Report a failing check as failing.
+Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report.

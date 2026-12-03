@@ -46,8 +46,8 @@ Reading the table:
 - `implementer-hard` / `reviewer` run Opus medium, the cheapest over the Hard
   floor (>= 0.50): 0.525 at $2.45 vs Opus high 0.566 at $3.47.
 - `architect` (Fable medium) is the cheapest over the Architecture floor
-  (Intelligence Index >= 55): 56.4 at $3.80 and 406 s vs Opus xhigh 57.4 at
-  $6.05 and 945 s.
+  (Intelligence Index >= 54): 56.4 at $3.80 and 406 s vs Opus xhigh 57.4 at
+  $6.05 and 945 s. Fable low (53.9) is just below the floor.
 - Critical floor (Terminal-Bench >= 0.59): Opus xhigh 0.596 at $6.05 beats
   Fable high 0.596 at $9.08.
 - `reader` (Haiku high) vs `extractor` (Sonnet medium): −80% cost, hallucination

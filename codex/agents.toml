@@ -21,14 +21,6 @@ config_file = "agents/implementer.toml"
 description = "Hard code change, incl. visual output (UI, 3D, CAD). gpt-6.2-sol medium."
 config_file = "agents/implementer-hard.toml"
 
-[agents.architect]
-description = "Escalation only: after astra-hard failed twice (Critical, or Architecture escalation). gpt-6.2-astra xhigh."
-config_file = "agents/architect.toml"
-
-[agents.astra-hard]
-description = "Critical work, first pick (implement or review); Architecture escalation after sol xhigh failed twice. gpt-6.2-astra high."
-config_file = "agents/astra-hard.toml"
-
 [agents.reviewer-lite]
 description = "Standard review, no edits. gpt-6.1-terra high."
 config_file = "agents/reviewer-lite.toml"
@@ -37,10 +29,22 @@ config_file = "agents/reviewer-lite.toml"
 description = "Hard review, no edits. gpt-6.2-sol medium."
 config_file = "agents/reviewer.toml"
 
-[agents.implementer-xhigh]
-description = "Architecture code change (first pick); a Hard task still failing after one fix round. gpt-6.2-sol xhigh."
-config_file = "agents/implementer-xhigh.toml"
+[agents.implementer-high]
+description = "Architecture code change (first pick); a Hard task still failing on implementer-hard after one fix round. gpt-6.2-sol high."
+config_file = "agents/implementer-high.toml"
 
-[agents.reviewer-xhigh]
-description = "Architecture review, no edits (first pick). gpt-6.2-sol xhigh."
-config_file = "agents/reviewer-xhigh.toml"
+[agents.reviewer-high]
+description = "Architecture review, no edits (first pick); a thin Hard review. gpt-6.2-sol high."
+config_file = "agents/reviewer-high.toml"
+
+[agents.astra-hard]
+description = "Critical and Hardware implementation, first pick; escalation after implementer-high/reviewer-high failed twice. gpt-6.2-astra high."
+config_file = "agents/astra-hard.toml"
+
+[agents.reviewer-critical]
+description = "Independent Critical and Hardware review, read-only, Hardware checklist. gpt-6.2-astra high."
+config_file = "agents/reviewer-critical.toml"
+
+[agents.architect]
+description = "Escalation only: after astra-hard failed twice on the same task. gpt-6.2-astra xhigh."
+config_file = "agents/architect.toml"

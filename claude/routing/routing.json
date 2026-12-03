@@ -35,14 +35,15 @@
         "reviewer",
         "vision"
       ],
-      "note": "visual output (UI, 3D, CAD) is Hard at minimum; after one failed round pass effort high"
+      "note": "visual output (UI, 3D, CAD) is Hard at minimum; any change to what reaches a physical device is at least Hard even with the Hardware profile off; escalation: effort high, then xhigh, then critical (fable/high) after Opus xhigh failed twice"
     },
     "architecture": {
-      "floor": "intelligence >= 55",
+      "floor": "intelligence >= 54",
       "pick": "claude-fable-5-2-medium",
       "agents": [
         "architect"
-      ]
+      ],
+      "note": "after two failed rounds: critical (fable/high, effort step on the same model), then stop and report"
     },
     "critical": {
       "floor": "terminal_bench >= 0.59",
@@ -51,13 +52,14 @@
         "implementer-hard",
         "reviewer"
       ],
-      "note": "pass effort xhigh; Hardware profile (opt-in) uses this tier; critical (fable/high) only after Opus xhigh failed twice"
+      "note": "pass effort xhigh; Hardware profile (opt-in) uses this tier; critical (fable/high) only after Opus xhigh failed twice, then stop and report"
     }
   },
   "rules": [
     "Each coding tier is the cheapest non-max variant at or above its floor (cost per task, ties: faster); recompute with scripts/refresh.py --pick.",
     "Hardest signal wins: Easy (main) < Standard < Hard < Architecture < Critical.",
-    "Lookup, read and classify work only where a mistake is cheap to spot; never code edits, judgment calls, visual output or account-tool loops on Haiku."
+    "Lookup, read and classify agents get only work where a mistake is cheap to spot; never code edits, judgment calls, visual output or account-tool loops on them.",
+    "Agents never send commands to a real device, robot, bus or remote host, even if the brief asks; offline tests or simulation only."
   ],
   "models": {
     "claude-fable-5-2-low": {

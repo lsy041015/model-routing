@@ -14,6 +14,8 @@ fallback when no state DB exists.
 """
 import collections, datetime, glob, json, os, re, sqlite3, sys
 
+if '--home' in sys.argv and (sys.argv.index('--home') + 1 >= len(sys.argv) or sys.argv[sys.argv.index('--home') + 1].startswith('--')):
+    sys.exit('--home needs a folder, e.g. --home ~/.codex')
 HOME = sys.argv[sys.argv.index('--home') + 1] if '--home' in sys.argv else \
     os.environ.get('CODEX_HOME', os.path.expanduser('~/.codex'))
 DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'gpt_rows.json')
@@ -56,17 +58,17 @@ def tokens(days):
                 pi, po = price.get((model or '').replace('.', '-'), (0, 0))
                 a = agg[role]
                 a[0] += 1; a[1] += i; a[2] += o; a[3] += i > 200000
-                a[4] += ((i - c) * pi + c * 0.1 * pi + o * po) / 1e6  # shortcut: cached input at 0.1x list price
+                a[4] += ((i - c) * pi + c * 0.1 * pi + o * po) / 1e6  # shortcut: cached input at 0.1x list price, no Codex costs table to cite; add per-model rates when one exists
                 sess[sid] += i
     if not agg:
         print(f'no token_count events in the last {days} days under {HOME}')
         return
     tot = sum(a[1] for a in agg.values()) or 1
-    print(f'last {days} days: input-side {tot / 1e6:.1f}M tokens, est. API cost ${sum(a[4] for a in agg.values()):.0f}')
+    print(f'last {days} days: input-side {tot / 1e6:.1f}M tokens, est. API cost ${sum(a[4] for a in agg.values()):.2f}')
     print(f"{'role':20} calls  input-M share avg-ctx-K >200K  out-M  est-$")
     for k, a in sorted(agg.items(), key=lambda kv: -kv[1][1]):
         print(f'{k:20} {a[0]:5} {a[1] / 1e6:8.1f} {100 * a[1] / tot:4.0f}% {a[1] / a[0] / 1e3:9.0f} '
-              f'{a[3]:5} {a[2] / 1e6:6.2f} {a[4]:6.0f}')
+              f'{a[3]:5} {a[2] / 1e6:6.2f} {a[4]:7.2f}')
     sid, n = sess.most_common(1)[0]
     print(f'heaviest session {sid[:8]} (main + its subagents): {100 * n / tot:.0f}% of input-side tokens')
     if n > 0.5 * tot:
@@ -96,9 +98,12 @@ def iso(epoch):
 
 def from_db(path):
     db = sqlite3.connect('file:%s?mode=ro' % path, uri=True)
-    rows = db.execute(
-        'select t.created_at, t.agent_role, t.model, t.reasoning_effort, t.tokens_used '
-        'from threads t join thread_spawn_edges e on e.child_thread_id = t.id')
+    try:
+        rows = db.execute(
+            'select t.created_at, t.agent_role, t.model, t.reasoning_effort, t.tokens_used '
+            'from threads t join thread_spawn_edges e on e.child_thread_id = t.id').fetchall()
+    except sqlite3.DatabaseError as e:  # missing tables, or not a Codex state DB at all
+        sys.exit(f'{path}: not a readable Codex state DB ({e}); expected tables threads and thread_spawn_edges')
     return [(iso(c), r or '?', m or '?', e or '?', tok or 0) for c, r, m, e, tok in rows]
 
 

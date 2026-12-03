@@ -135,7 +135,7 @@ def refresh(db_path, track, prefix, argv):
 
 # Quality floor per tier: the pick is the cheapest variant at or above it (see core/RULES.md).
 TIERS = (('standard', 'terminal_bench', 0.40), ('hard', 'terminal_bench', 0.50),
-         ('architecture', 'intelligence', 55), ('critical', 'terminal_bench', 0.59))
+         ('architecture', 'intelligence', 54), ('critical', 'terminal_bench', 0.59))
 
 
 def pick(rows):
