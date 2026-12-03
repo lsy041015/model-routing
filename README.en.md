@@ -37,6 +37,32 @@ Intelligence Index 55 for Architecture, Terminal-Bench 0.59 for Critical. Ties g
 | Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / xhigh, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by a separate `astra-hard` |
 | Escalation | only after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
 
+### What goes in each tier
+
+When several signals apply, the highest tier wins.
+
+| Tier | Tasks |
+|---|---|
+| Easy | 1-2 file mechanical edits (rename, config value, boilerplate, docs), one obvious answer, a small UI style tweak. Not delegated; the main session does it |
+| Standard | 2-5 file changes and reviews with a clear spec and tests or a checker |
+| Hard | unknown root cause, multi-process systems (services, message buses, simulators), concurrency, crossing modules or more than 5 files, no tests, performance work, a small reversible migration, visual output (UI design, 3D modeling, CAD drawings) |
+| Architecture | architecture decisions, major refactors, migrations that change schemas or data or span modules, a Hard task still failing after one fix round |
+| Critical | production paths (deploys, payments), security, data-loss risk, final release review |
+| Hardware (profile) | changes to what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses (CAN and the like), CAD dimensions that go to fabrication |
+
+Some tasks are routed by kind, whatever their difficulty:
+
+| Task | Goes to |
+|---|---|
+| Find: files, symbols, call sites, config values, where a log line is | Lookup (`scout`) |
+| Read or summarize: files, logs, pasted docs, a known web page | Read (`reader`) |
+| Investigate: search mail, chat, drive or many web pages for facts | Tool loops (`extractor`) |
+
+Easy-to-miss boundaries:
+
+- Inside a device repository, simulation, benchmarks, measurement and UI are Hard, not Hardware.
+- Migrations and performance work are Hard or higher even with a clear spec.
+
 What it does:
 
 - **Session defaults** — `/clear` after each task, `/compact` around 300K tokens, no session past a day. The main session doesn't do
