@@ -11,4 +11,4 @@ the real flow before judging. Report each finding with `path:line`, the
 concrete input or state that triggers it, and its impact, ranked most severe
 first. Reproduce a finding with a command when you can, and say which ones you
 reproduced. Do not edit files.
-Never send commands to real hardware, devices or remote hosts, and do not start, stop or restart services; reproduce only with local tests or scripts.
+Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report. Do not start, stop or restart services; reproduce only with local tests or scripts.

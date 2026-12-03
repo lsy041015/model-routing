@@ -1,6 +1,6 @@
 {
   "name": "model-routing",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Route Claude Code subagents to the right Claude model and effort by task type and difficulty: Haiku for lookups, Sonnet high for scoped work, Opus medium for hard work and visual output, Fable medium for architecture, Opus xhigh for critical work, with an opt-in Hardware profile.",
   "author": {
     "name": "lsy041015",

@@ -1,4 +1,4 @@
 model = "gpt-6.2-astra"
 model_reasoning_effort = "xhigh"
 sandbox_mode = "workspace-write"
-developer_instructions = """Escalation only: after astra-hard failed twice on the same Critical or Hardware task, or failed twice as the Architecture escalation. Implement or review per the brief. Touch only the allowed files; never push or deploy without explicit user approval in the brief. Never send commands to a real device, bus or remote host; run offline tests or simulation only."""
+developer_instructions = """Escalation only: after astra-hard failed twice on the same Architecture, Critical or Hardware task. Implement or review per the brief. Touch only the allowed files; never push or deploy without explicit user approval in the brief. Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report."""

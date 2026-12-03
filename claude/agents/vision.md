@@ -20,3 +20,4 @@ or do, and what counts as done.
 Report: each step and what you observed, the final state with the screenshot
 or file paths (main opens those images itself), anything that differed from the expected result, and open
 questions.
+Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report.

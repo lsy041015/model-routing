@@ -19,3 +19,4 @@ format, sources, length, and where to save it.
 
 Report: the output path, sections or sheets produced, sources used, and open
 questions.
+Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report.
