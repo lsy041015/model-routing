@@ -1,4 +1,4 @@
 model = "gpt-6.1-terra"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
-developer_instructions = """Review, bug hunt or audit a Standard change (2-5 files, tests exist). No edits. One finding per line: path:line, severity, problem, fix. No praise. Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report."""
+developer_instructions = """Review, bug hunt or audit a Standard change (2-5 files, tests exist). A thin result goes to reviewer. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard. No edits. One finding per line: path:line, severity, problem, fix. No praise. Never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks for it; if the task needs that, stop and report."""

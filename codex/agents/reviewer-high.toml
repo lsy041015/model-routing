@@ -1,4 +1,4 @@
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "read-only"
-developer_instructions = """Review, bug hunt or audit an Architecture change (first pick), or a Hard review that came back thin on reviewer. No edits. One finding per line: path:line, severity, problem, fix. No praise. Run tests/checks to confirm findings where possible. Never send commands to a real device, robot, bus or remote host, even if the brief asks for it. Run offline tests or simulation only; if the task needs a real device, stop and report."""
+developer_instructions = """Review, bug hunt or audit an Architecture change (first pick), or a Hard review that came back thin on reviewer. After two thin rounds here the review goes to reviewer-critical (read-only), never to astra-hard or architect. No edits. One finding per line: path:line, severity, problem, fix. No praise. Run tests/checks to confirm findings where possible. Never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks for it; if the task needs that, stop and report."""

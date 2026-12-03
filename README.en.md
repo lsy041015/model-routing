@@ -22,18 +22,22 @@ its own vendor's models; the session defaults, difficulty scale, delegation chec
 | Tool loops | facts via mail, chat, drive or many web pages | `extractor` sonnet / medium | `extractor` sol / medium |
 | Standard | 2-5 file change or review with tests | `implementer`, `reviewer-lite` sonnet / high | `implementer`, `reviewer-lite` terra / high |
 | Hard | unknown cause, concurrency, cross-module, no tests, performance, visual output, changes to what reaches a device | `implementer-hard`, `reviewer` opus / medium (then high, then xhigh) | `implementer-hard`, `reviewer` sol / medium (then sol / high) |
-| Architecture | architecture decisions, major refactors, schema or data migrations | `architect` fable / medium | `implementer-high`, `reviewer-high` sol / high |
-| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard` astra / high |
-| Escalation | only after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
+| Architecture | architecture decisions, major refactors, schema or data migrations | `architect` fable / medium; reviews: `reviewer` with `model: "fable"` | `implementer-high`, `reviewer-high` sol / high |
+| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
+| Escalation | implementation only, after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
 
 The escalation chains. Each step comes after one fix round on the same worker; when the end of a chain fails, stop and report to
 the user.
 
-- Claude Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
-- Claude Architecture: `architect` fable / medium → after two failed rounds, `critical` fable / high (an effort step on the same model)
-- Claude Critical / Hardware: opus xhigh → after two failures, `critical` fable / high
-- Codex: terra high → sol medium → sol high (`implementer-high` / `reviewer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
-- Codex Critical / Hardware: `astra-hard` → after two failures, `architect`
+- Claude implementation, Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
+- Claude implementation, Architecture: `architect` fable / medium → after two failed rounds, `critical` fable / high (an effort step on the same model)
+- Claude implementation, Critical / Hardware: opus xhigh → after two failures, `critical` fable / high
+- Claude reviews: `reviewer-lite` sonnet / high → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Critical / Hardware reviews start at `reviewer` xhigh, then fable high, then stop. Architecture reviews: `reviewer` with `model: "fable"`, `effort: "medium"` → high → stop
+- Codex implementation: terra high → sol medium → sol high (`implementer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
+- Codex implementation, Critical / Hardware: `astra-hard` → after two failures, `architect`
+- Codex reviews: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high (also the Architecture review pick) → `reviewer-critical` astra / high (read-only, also the first pick for Critical / Hardware reviews) → stop
+
+Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
 
 Standard through Critical use the cheapest variant at or above a quality floor: Terminal-Bench 0.40 for Standard, 0.50 for Hard,
 Intelligence Index 54 for Architecture, Terminal-Bench 0.59 for Critical. Ties go to the faster one, and `max` is never picked.
@@ -44,7 +48,8 @@ Intelligence Index 54 for Architecture, Terminal-Bench 0.59 for Critical. Ties g
 | Tier | Used for | Claude Code | Codex |
 |---|---|---|---|
 | Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / xhigh, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
-| Escalation | only after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
+| Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
+| Review escalation | after a review came back thin twice | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
 
 ### What goes in each tier
 
@@ -69,10 +74,13 @@ Some tasks are routed by kind, whatever their difficulty:
 
 Easy-to-miss boundaries:
 
-- Inside a device repository, simulation, benchmarks, measurement of logs, recordings or simulation output, and UI are Hard, not Hardware.
+- Inside a device repository, simulation, benchmarks, measurement of logs, recordings or simulation output, and UI styling are Hard, not Hardware.
+  A UI control that sends commands or limits to a device (an e-stop handler, a velocity slider's limit) is Hardware with the profile on and at least Hard with it off.
 - Even with the profile off, a change to what reaches a physical device (command values, stop and safety paths, limits, firmware,
   control timing, calibration, device buses) is at least Hard.
 - Migrations and performance work are Hard or higher even with a clear spec.
+- Batches with automatic checks run at the low tier first and re-run only the failures one tier up, never for Critical, Hardware or
+  device-floor work; those start on their own tier.
 
 What it does:
 
@@ -105,7 +113,7 @@ A few things I paid attention to:
 - Extraction and summaries go where hallucination is low: Haiku high 0.389, Codex terra high 0.370, versus 0.64-0.67 for Opus.
 - "Critical" means the change itself reaches production. Device control moved into the Hardware profile; most people don't need it,
   so it is off by default, and even when on, simulation, local benchmarks, measurement of logs, recordings or simulation output, and UI
-  work stay Hard. Even when off, a change to what reaches a device is at least Hard.
+  styling stay Hard. Even when off, a change to what reaches a device is at least Hard.
 - Codex usage is read from `state_<n>.sqlite`, not rollout files. Codex now keeps subagent records in that DB; reading only the
   files found 1 of 329 runs. The DB has no per-call tokens, so only `--tokens` reads the rollout files.
 
@@ -117,7 +125,7 @@ A few things I paid attention to:
 | `claude/` | Claude Code plugin: skill, 12 agents, `routing/routing.json` |
 | `codex/` | Codex plugin: skill, 12 role files + `install.sh`, `routing/gpt_rows.json` |
 
-Branches `core`, `claude` and `codex` hold each part's history; `main` merges them.
+Branches `core`, `claude` and `codex` are snapshots from the initial build; `main` is current.
 
 ## Claude Code
 
@@ -127,14 +135,14 @@ Branches `core`, `claude` and `codex` hold each part's history; `main` merges th
 | `classifier` | haiku | medium | classify, tag, route or extract fields from many short items |
 | `reader` | haiku | high | facts or a summary from files, logs, pasted docs, one known URL |
 | `extractor` | sonnet | medium | facts via mail, chat, drive or many web pages; repeated investigation (read-only) |
-| `implementer` | sonnet | high | Standard change: 2-5 files, clear spec, tests |
-| `reviewer-lite` | sonnet | high | Standard review, no edits |
+| `implementer` | sonnet | high | Standard change: 2-5 files, clear spec, tests (not changes to what reaches a device) |
+| `reviewer-lite` | sonnet | high | Standard review, no edits (not changes to what reaches a device) |
 | `writer` | sonnet | high | documents, slides, spreadsheets, reports |
-| `implementer-hard` | opus | medium (then high, then xhigh; Critical / Hardware start at xhigh) | Hard change: unknown cause, concurrency, cross-module, no tests, performance, UI / 3D / CAD |
-| `reviewer` | opus | medium (then high, then xhigh; Critical / Hardware start at xhigh) | Hard review, audit or bug hunt, no edits |
+| `implementer-hard` | opus | medium (then high, then xhigh; Critical / Hardware start at xhigh) | Hard change: unknown cause, concurrency, cross-module, no tests, performance, small migrations, UI / 3D / CAD, changes to what reaches a device |
+| `reviewer` | opus | medium (then high, then xhigh, then `model: "fable"` high; Critical / Hardware start at xhigh) | Hard and Critical review, audit or bug hunt, no edits; Architecture reviews with `model: "fable"`, `effort: "medium"` |
 | `vision` | opus | medium | browser, computer use, screenshot- or image-heavy loops, checking rendered output |
-| `architect` | fable | medium | Architecture first pick: architecture decisions, major refactors, migrations, deep research |
-| `critical` | fable | high | escalation only: after Opus xhigh (Hard, Critical / Hardware) or `architect` failed twice |
+| `architect` | fable | medium | Architecture implementation first pick: architecture decisions, major refactors, migrations, deep research; no reviews |
+| `critical` | fable | high | implementation escalation only: after Opus xhigh (Hard, Critical / Hardware) or `architect` failed twice; no reviews |
 | main session | opus | medium | Easy 1-2 file changes, planning, final verification |
 
 ## Codex CLI
@@ -144,15 +152,15 @@ Branches `core`, `claude` and `codex` hold each part's history; `main` merges th
 | `scout` | gpt-6.1-terra | low | read-only | find files, symbols, call sites, config |
 | `reader` | gpt-6.1-terra | high | read-only | facts or a summary from text at hand |
 | `extractor` | gpt-6.2-sol | medium | read-only | facts via mail, chat, drive or many web pages |
-| `implementer` | gpt-6.1-terra | high | workspace-write | Standard change: 2-5 files, clear spec, tests |
-| `reviewer-lite` | gpt-6.1-terra | high | read-only | Standard review, no edits |
+| `implementer` | gpt-6.1-terra | high | workspace-write | Standard change: 2-5 files, clear spec, tests (not changes to what reaches a device) |
+| `reviewer-lite` | gpt-6.1-terra | high | read-only | Standard review, no edits (not changes to what reaches a device) |
 | `implementer-hard` | gpt-6.2-sol | medium | workspace-write | Hard change, including UI / 3D / CAD |
 | `reviewer` | gpt-6.2-sol | medium | read-only | Hard review |
 | `implementer-high` | gpt-6.2-sol | high | workspace-write | Architecture change (first pick); a stuck Hard change |
-| `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture review (first pick); a stuck Hard review |
-| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical / Hardware implementation, first pick; escalation after sol high failed twice |
-| `reviewer-critical` | gpt-6.2-astra | high | read-only | independent Critical / Hardware review with the Hardware checklist |
-| `architect` | gpt-6.2-astra | xhigh | workspace-write | escalation, only after astra high failed twice |
+| `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture review (first pick); a stuck Hard review; still stuck: `reviewer-critical` |
+| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical / Hardware implementation, first pick; escalation after `implementer-high` failed twice; no reviews |
+| `reviewer-critical` | gpt-6.2-astra | high | read-only | Critical / Hardware review first pick, Hardware checklist; end of every review chain |
+| `architect` | gpt-6.2-astra | xhigh | workspace-write | implementation escalation, only after `astra-hard` failed twice; no reviews |
 | main session | gpt-6.2-sol | medium | - | Easy 1-2 file changes, planning, final verification |
 
 ## Install
@@ -169,8 +177,12 @@ can't set for you:
 
 - Built-in `general-purpose` and `Plan` inherit your main model. Make them cheaper in `~/.claude/settings.json`:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
-- To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) to `~/.claude/agents/Explore.md`.
-- No Fable access? In `architect` and `critical`, change `model: fable` to `model: opus` and set `effort: xhigh`.
+- The plugin doesn't install `claude/extras/Explore.md` or `claude/scripts/` (`usage.py`, `refresh.py`); they live in the repo, so
+  clone it: `git clone https://github.com/lsy041015/model-routing`
+- To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
+- No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
+  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.` It uses the Agent
+  call's `model` / `effort` override, so it survives updates.
 - Rules always on: add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md`.
 
 Codex CLI:
@@ -189,6 +201,14 @@ are kept unless `--force`; role files from an older version have different model
 `[agents]` block for `config.toml`; it never edits `config.toml`. Recommended main session: `gpt-6.2-sol` at medium. Rules always
 on: add `Before spawning a subagent, follow the model-routing skill.` to `~/.codex/AGENTS.md`.
 
+Upgrading from an older version:
+
+1. `git pull` in the clone.
+2. `sh codex/install.sh --force`
+3. Replace the old `[agents]` block in `config.toml` (the `[agents]` table and every `[agents.<name>]` table) with the printed
+   block; the script also lists role names your config is missing.
+4. Remove the stale role files it lists (e.g. `implementer-xhigh.toml`) with the suggested `rm` line; the script deletes nothing.
+
 ### Turning on the Hardware profile
 
 If you work on code that sends values to real devices (robots, machines, firmware), add one line to your rules file
@@ -200,9 +220,11 @@ model-routing: Hardware profile on.
 
 With it on, changes that alter what reaches a device start on the Critical pick, and before any real-device test a different
 reviewer at the Critical level (on Codex, the read-only `reviewer-critical`) checks them against a list: limits and saturation, emergency stop, timeouts and lost links, units
-and frames, and that every failure ends in a stop. Profile on or off, every agent refuses to send commands to a real device, robot,
-bus or remote host, even if the brief asks; it runs offline tests or simulation only and stops and reports when a task needs a real
-device. A real-device test is approved and run by a person. Details: [`core/profiles/hardware.md`](core/profiles/hardware.md).
+and frames, and that every failure ends in a stop. Profile on or off, every agent refuses to send commands to a real device, robot
+or device bus, and to log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the
+brief asks; it stops and reports when a task needs that. In agents that can edit or run commands this rule wins over any other
+permission in the agent file or the brief; they run offline tests or simulation only, and a deploy is prepared (change plus exact
+command) but run by the user or the main session. A real-device test is approved and run by a person. Details: [`core/profiles/hardware.md`](core/profiles/hardware.md).
 
 ## Measuring
 

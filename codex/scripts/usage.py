@@ -48,7 +48,7 @@ def tokens(days):
             elif d.get('type') == 'turn_context':
                 model = p.get('model') or model
             elif d.get('type') == 'event_msg' and p.get('type') == 'token_count' and p.get('info'):
-                total = (p['info'].get('total_token_usage') or {}).get('total_tokens')
+                total = (p['info'].get('total_token_usage') or {}).get('total_tokens') or 0
                 if total == last_total or (d.get('timestamp') or '')[:19] < cut:
                     last_total = total  # repeated events (rate-limit updates) carry the same totals
                     continue
@@ -127,7 +127,7 @@ def from_rollouts(root):
             elif d.get('type') == 'turn_context' and model is None:
                 model, effort = p.get('model'), p.get('effort')
             elif d.get('type') == 'event_msg' and p.get('type') == 'token_count':
-                tokens = ((p.get('info') or {}).get('total_token_usage') or {}).get('total_tokens', tokens)
+                tokens = ((p.get('info') or {}).get('total_token_usage') or {}).get('total_tokens') or tokens  # null: keep the last total
         if start:
             out.append((start, role or '?', model or '?', effort or '?', tokens))
     return out

@@ -27,15 +27,16 @@ Coding tiers use the cheapest variant at or above a quality floor (Standard Term
 | Facts found by searching mail, chat or drive, or following many web pages | `extractor` | sonnet / medium | Tool-call loops; Haiku scores far lower on tool workflows. |
 | Repeated agent tasks: investigation, triage, drafting replies | `extractor` | sonnet / medium | Well-defined repeat work rarely needs a bigger model. |
 | Bug fix, feature from a spec, 2-5 files, tests exist (Standard) | `implementer` | sonnet / high | Cheapest variant over the Standard floor (Sonnet medium is below it). Fails after one fix round: `implementer-hard`. |
-| Standard code review, 2-5 files | `reviewer-lite` | sonnet / high | Same floor, no edits. Doubtful result: `reviewer`. |
+| Standard code review, 2-5 files | `reviewer-lite` | sonnet / high | Same floor, no edits. Doubtful result: `reviewer`. Not for changes to what reaches a physical device (at least Hard). |
 | Documents, slides, spreadsheets, reports | `writer` | sonnet / high | Fast iteration, strong eye for layout. Complex financial model or large source pile: `architect`. |
 | Debugging with unknown cause, concurrency, multi-process, cross-module, no tests, performance (Hard) | `implementer-hard` | opus / medium | Cheapest variant over the Hard floor. One failed round: pass `effort: high`, then `effort: xhigh`. |
-| Hard review or audit | `reviewer` | opus / medium | Same, no edits. Thin result: `effort: high`, then `effort: xhigh`. |
+| Hard review or audit | `reviewer` | opus / medium | Same, no edits. Thin result: `effort: high`, then `effort: xhigh`, then `model: "fable"` with `effort: "high"`, then stop. |
+| Architecture review | `reviewer` with `model: "fable"`, `effort: "medium"` | fable / medium | Reviews stay on the read-only reviewer; then `effort: "high"`, then stop. |
 | Visual output: UI design, 3D modeling, CAD drawings | `implementer-hard` | opus / medium | Hard at minimum; never Haiku or Sonnet. Renders and looks at the result (section 2). |
 | Browser / computer use, screenshot- or image-heavy loops, checking rendered output | `vision` | opus / medium | Long agentic loops over many images, on the Hard-tier model. |
 | Major refactor or migration, architecture decision, leading a multi-step plan (Architecture) | `architect` | fable / medium | Cheapest variant over the Architecture floor; cheaper and faster than Opus xhigh at about the same Intelligence Index. |
 | Deep research, scientific or quantitative analysis | `architect` (brief says research, read-only) | fable / medium | Same. |
-| Security, data-loss risk, production paths (deploys, payments), final release review (Critical) | `implementer-hard` / `reviewer` with `effort: xhigh` | opus / xhigh | Cheapest variant over the Critical floor; `critical` (fable / high) only after Opus xhigh fails twice. |
+| Security, data-loss risk, production paths (deploys, payments), final release review (Critical) | `implementer-hard` / `reviewer` with `effort: xhigh` | opus / xhigh | Cheapest variant over the Critical floor. Implementation: `critical` (fable / high) only after Opus xhigh fails twice. Review: `reviewer` with `model: "fable"`, `effort: "high"`, then stop. |
 | Easy: 1-2 files, mechanical, one obvious answer | main session | - | A brief and its check cost more than the task. |
 
 Main session (not a subagent):
@@ -45,14 +46,17 @@ Main session (not a subagent):
 
 ## 2. Difficulty overrides (hardest signal wins)
 
-- Any Critical signal (security, data loss, production paths, release review) → `implementer-hard` / `reviewer` with `effort: xhigh`, whatever the table said; `critical` only after Opus xhigh fails twice. Critical means the change itself alters what reaches production; other work inside such a repo stays at its normal tier.
-- Hardware is an opt-in profile, off by default. Only when the user's rules turn it on, load `references/hardware.md`: changes that alter what reaches a physical device go the Critical path, with a mandatory independent review before any real-device test. With the profile off, rate device work by the normal signals, but any change to what reaches a physical device (command values, stop/safety paths, limits, firmware, control timing, calibration, device buses) is at least Hard. Every agent in this plugin carries the rule: never send commands to a real device, robot, bus or remote host, even if the brief asks; offline tests or simulation only, and a task that needs a real device stops and reports.
+- Any Critical signal (security, data loss, production paths, release review) → `implementer-hard` / `reviewer` with `effort: xhigh`, whatever the table said; `critical` only for implementations after Opus xhigh fails twice. Critical means the change itself alters what reaches production; other work inside such a repo stays at its normal tier.
+- Hardware is an opt-in profile, off by default. Only when the user's rules turn it on, load `references/hardware.md`: changes that alter what reaches a physical device go the Critical path, with a mandatory independent review before any real-device test. With the profile off, rate device work by the normal signals, but any change to what reaches a physical device (command values, stop/safety paths, limits, firmware, control timing, calibration, device buses, and a UI control that sends commands or limits to a device) is at least Hard; only UI styling stays plain Hard. Every agent in this plugin carries the rule: never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks; a task that needs that stops and reports. In agents that can edit or run commands it wins over any other permission in the agent file or the brief; they run offline tests or simulation only, and deploys are run by the user or main.
 - Visual output (UI design, 3D modeling, CAD drawings) is Hard at minimum. The worker renders it (screenshot, render, exported drawing), looks at the image and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
 - A clear spec does not make work easy: performance optimization and migrations of 5 files or fewer that can be rolled back go to `implementer-hard`; migrations that change schemas or data or span several modules go to `architect`.
-- Escalation chains (each step after one fix round; "failed twice" = two fix rounds still missing the criteria; end of every chain: stop and report):
-  - Standard → Hard: `implementer` / `reviewer-lite` (sonnet/high) → `implementer-hard` / `reviewer` (opus/medium) → `effort: high` → `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
-  - Architecture: `architect` (fable/medium) → after two failed rounds: `critical` (fable/high, effort step on the same model).
-  - Critical / Hardware: `implementer-hard` / `reviewer` with `effort: xhigh` → after two failures: `critical` (fable/high).
+- Escalation chains (each step after one fix round; "failed twice" = two fix rounds still missing the criteria; end of every chain: stop and report). Reviews never escalate to a write-capable agent (`architect`, `critical`):
+  - Implementation, Standard → Hard: `implementer` (sonnet/high) → `implementer-hard` (opus/medium) → `effort: high` → `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
+  - Implementation, Architecture: `architect` (fable/medium) → after two failed rounds: `critical` (fable/high, effort step on the same model).
+  - Implementation, Critical / Hardware: `implementer-hard` with `effort: xhigh` → after two failures: `critical` (fable/high).
+  - Review, Standard → Hard: `reviewer-lite` (sonnet/high) → `reviewer` (opus/medium) → `effort: high` → `effort: xhigh` → `reviewer` with `model: "fable"`, `effort: "high"`.
+  - Review, Critical / Hardware: `reviewer` with `effort: xhigh` → `reviewer` with `model: "fable"`, `effort: "high"`.
+  - Review, Architecture: `reviewer` with `model: "fable"`, `effort: "medium"` → `effort: "high"`.
 - Haiku agents (`scout`, `classifier`, `reader`) only get work where a mistake is cheap to spot. Code edits, judgment calls, visual output and account-tool loops (mail, chat, drive) never go to them.
 
 ## 3. Before and after delegating
@@ -68,7 +72,7 @@ Main session (not a subagent):
 
 ## References (load on demand)
 
-- `references/escalation.md`: a result failed or looks weak; batch re-run strategy; brief template.
+- `references/escalation.md`: a result failed or looks weak; batch re-run strategy (never for Critical, Hardware or device-floor work); brief template.
 - `references/costs.md`: comparing cost or speed; prices, benchmark tables, cache and context costs.
 - `references/switching.md`: changing the main session's model, mixing models, API compatibility when moving a request between models.
 - `references/measure.md`: choosing between models for a recurring workload on your own data; `scripts/usage.py --tokens` for where the tokens went.

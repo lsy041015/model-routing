@@ -97,7 +97,7 @@ def read(path):
         if d.get('type') == 'assistant':
             m = d.get('message') or {}
             model = model or m.get('model')
-            out = (m.get('usage') or {}).get('output_tokens', 0)
+            out = (m.get('usage') or {}).get('output_tokens') or 0
             best[m.get('id')] = max(best.get(m.get('id'), 0), out)
         if effort == '?' and '"effort":"' in line:  # effort sits in a nested field
             i = line.find('"effort":"') + 10

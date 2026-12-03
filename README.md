@@ -21,17 +21,21 @@
 | 도구 조사 | 메일·채팅·드라이브, 여러 웹 페이지 조사 | `extractor` sonnet / medium | `extractor` sol / medium |
 | Standard | 테스트 있는 2-5개 파일 수정·리뷰 | `implementer`, `reviewer-lite` sonnet / high | `implementer`, `reviewer-lite` terra / high |
 | Hard | 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 시각 결과물, 장비로 가는 값을 바꾸는 변경 | `implementer-hard`, `reviewer` opus / medium (실패하면 high, 그다음 xhigh) | `implementer-hard`, `reviewer` sol / medium (실패하면 sol / high) |
-| Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect` fable / medium | `implementer-high`, `reviewer-high` sol / high |
-| Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard` astra / high |
-| 승급 | 같은 작업에서 체인의 마지막 선택이 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+| Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect` fable / medium, 리뷰는 `reviewer`에 `model: "fable"` | `implementer-high`, `reviewer-high` sol / high |
+| Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
+| 승급 | 구현만: 같은 작업에서 체인의 마지막 선택이 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
 
 승급 순서는 이래요. 단계마다 같은 워커에게 한 번 더 고치게 한 뒤에 올리고, 끝까지 실패하면 멈추고 사용자에게 알려요.
 
-- Claude Hard: opus medium → high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
-- Claude Architecture: `architect` fable / medium → 두 번 실패하면 `critical` fable / high(같은 모델에서 추론강도만 올림)
-- Claude Critical·Hardware: opus xhigh → 두 번 실패하면 `critical` fable / high
-- Codex: terra high → sol medium → sol high(`implementer-high`·`reviewer-high`, Architecture 첫 선택) → `astra-hard` astra / high → 두 번 실패하면 `architect` astra / xhigh
-- Codex Critical·Hardware: `astra-hard` → 두 번 실패하면 `architect`
+- Claude 구현 Hard: opus medium → high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
+- Claude 구현 Architecture: `architect` fable / medium → 두 번 실패하면 `critical` fable / high(같은 모델에서 추론강도만 올림)
+- Claude 구현 Critical·Hardware: opus xhigh → 두 번 실패하면 `critical` fable / high
+- Claude 리뷰: `reviewer-lite` sonnet / high → `reviewer` opus / medium → high → xhigh → `reviewer`에 `model: "fable"`, `effort: "high"`를 넘겨서 → 멈춤. Critical·Hardware 리뷰는 `reviewer` xhigh에서 시작해 fable high, 그다음 멈춤. Architecture 리뷰는 `reviewer`에 `model: "fable"`, `effort: "medium"` → high → 멈춤
+- Codex 구현: terra high → sol medium → sol high(`implementer-high`, Architecture 첫 선택) → `astra-hard` astra / high → 두 번 실패하면 `architect` astra / xhigh
+- Codex 구현 Critical·Hardware: `astra-hard` → 두 번 실패하면 `architect`
+- Codex 리뷰: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high(Architecture 리뷰 첫 선택) → `reviewer-critical` astra / high(읽기 전용, Critical·Hardware 리뷰 첫 선택) → 멈춤
+
+리뷰는 끝까지 읽기 전용 에이전트에서만 올려요. 쓰기 권한이 있는 `architect`, `critical`, `astra-hard`로는 보내지 않아요.
 
 Standard부터 Critical까지는 "품질 하한을 넘는 것 중 가장 싼 변형"으로 골라요. Standard는 Terminal-Bench 0.40 이상,
 Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Terminal-Bench 0.59 이상이에요. 값이 같으면 빠른 쪽,
@@ -42,7 +46,8 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
 | 등급 | 쓰는 곳 | Claude Code | Codex |
 |---|---|---|---|
 | Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / xhigh, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 읽기 전용 `reviewer-critical` astra / high가 리뷰 |
-| 승급 | Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+| 승급 | 구현만: Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+| 리뷰 승급 | 리뷰가 두 번 부실하게 나온 뒤 | `reviewer`에 `model: "fable"`, `effort: "high"` | 없음: `reviewer-critical`에서 멈춤 |
 
 ### 단계별 작업 항목
 
@@ -67,9 +72,11 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
 
 헷갈리기 쉬운 경계:
 
-- 장비 저장소 안의 일이라도 시뮬레이션, 벤치마크, 로그·녹화·시뮬레이션 결과 측정, UI는 Hardware가 아니라 Hard예요.
+- 장비 저장소 안의 일이라도 시뮬레이션, 벤치마크, 로그·녹화·시뮬레이션 결과 측정, UI 스타일링은 Hardware가 아니라 Hard예요.
+  장비로 명령이나 리밋을 보내는 UI 컨트롤(비상 정지 핸들러, 속도 슬라이더 리밋)은 프로필을 켜면 Hardware, 꺼도 최소 Hard예요.
 - 프로필을 꺼 둬도 장비로 가는 값(명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스)을 바꾸는 변경은 최소 Hard예요.
 - 스펙이 분명해도 마이그레이션과 성능 작업은 Standard가 아니라 Hard 이상이에요.
+- 결과를 자동으로 검사할 수 있는 일괄 작업은 싼 등급으로 먼저 돌리고 실패한 것만 한 등급 위에서 다시 돌려요. Critical, Hardware, 장비로 가는 값을 바꾸는 작업은 예외로, 처음부터 자기 등급에서 시작해요.
 
 할 수 있는 것:
 
@@ -100,7 +107,7 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
   sol high(지능 지수 54.9, $0.56), Critical은 astra high가 돼요. Hard가 막히면 sol high로 올려요.
 - 추출과 요약은 환각률이 낮은 쪽으로 보냈어요. Haiku high 0.389, Codex terra high 0.370이고, Opus는 0.64~0.67이에요.
 - Critical은 "변경이 운영에 닿는 것"만이에요. 장비 제어는 Hardware 프로필로 따로 뺐어요. 장비를 안 다루는 사람에게는
-  필요 없는 규칙이라 기본은 꺼 두고, 켜더라도 시뮬레이션, 로컬 벤치마크, 로그·녹화·시뮬레이션 결과 측정, UI 작업은 Hard로 남겨요.
+  필요 없는 규칙이라 기본은 꺼 두고, 켜더라도 시뮬레이션, 로컬 벤치마크, 로그·녹화·시뮬레이션 결과 측정, UI 스타일링은 Hard로 남겨요.
   꺼 둬도 장비로 가는 값을 바꾸는 변경은 최소 Hard예요.
 - Codex 사용량은 rollout 파일이 아니라 `state_<n>.sqlite`에서 읽어요. 지금 Codex는 서브에이전트 기록을 DB에 두기 때문에,
   파일만 읽으면 329건 중 1건만 잡혔어요. 호출 단위 토큰은 DB에 없어서 `--tokens`만 rollout 파일을 읽어요.
@@ -113,7 +120,7 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
 | `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `routing/routing.json` |
 | `codex/` | Codex 플러그인: 스킬, 역할 파일 12개 + `install.sh`, `routing/gpt_rows.json` |
 
-`core`, `claude`, `codex` 브랜치에 각 부분의 기록이 있고, `main`이 이걸 합쳐요.
+`core`, `claude`, `codex` 브랜치는 처음 만들 때의 스냅샷이에요. 지금 내용은 `main`에 있어요.
 
 ## Claude Code
 
@@ -123,14 +130,14 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
 | `classifier` | haiku | medium | 짧은 항목 여러 개 분류, 태깅, 필드 추출 |
 | `reader` | haiku | high | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실이나 요약 |
 | `extractor` | sonnet | medium | 메일, 채팅, 드라이브, 여러 웹 페이지 조사 (읽기 전용) |
-| `implementer` | sonnet | high | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
-| `reviewer-lite` | sonnet | high | Standard 리뷰, 수정 없음 |
+| `implementer` | sonnet | high | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
+| `reviewer-lite` | sonnet | high | Standard 리뷰, 수정 없음 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
 | `writer` | sonnet | high | 문서, 슬라이드, 스프레드시트, 보고서 |
-| `implementer-hard` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 xhigh부터) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, UI·3D·CAD |
-| `reviewer` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 xhigh부터) | Hard 리뷰, 감사, 버그 찾기, 수정 없음 |
+| `implementer-hard` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 xhigh부터) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 작은 마이그레이션, UI·3D·CAD, 장비로 가는 값 |
+| `reviewer` | opus | medium (실패하면 high, 그다음 xhigh, 그다음 `model: "fable"` high, Critical·Hardware는 xhigh부터) | Hard·Critical 리뷰, 감사, 버그 찾기, 수정 없음. Architecture 리뷰는 `model: "fable"`, `effort: "medium"`로 |
 | `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업, 렌더 결과 확인 |
-| `architect` | fable | medium | Architecture 첫 선택: 아키텍처 결정, 대형 리팩터, 마이그레이션, 깊은 조사 |
-| `critical` | fable | high | 승급만: Opus xhigh(Hard, Critical·Hardware)나 `architect`가 두 번 실패한 뒤에만 |
+| `architect` | fable | medium | Architecture 구현 첫 선택: 아키텍처 결정, 대형 리팩터, 마이그레이션, 깊은 조사. 리뷰는 안 해요 |
+| `critical` | fable | high | 구현 승급만: Opus xhigh(Hard, Critical·Hardware)나 `architect`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | opus | medium | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## Codex CLI
@@ -140,15 +147,15 @@ Hard는 0.50 이상, Architecture는 지능 지수 54 이상, Critical은 Termin
 | `scout` | gpt-6.1-terra | low | read-only | 파일, 심볼, 호출처, 설정 찾기 |
 | `reader` | gpt-6.1-terra | high | read-only | 가진 텍스트에서 사실이나 요약 |
 | `extractor` | gpt-6.2-sol | medium | read-only | 메일, 채팅, 드라이브, 여러 웹 페이지 조사 |
-| `implementer` | gpt-6.1-terra | high | workspace-write | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 |
-| `reviewer-lite` | gpt-6.1-terra | high | read-only | Standard 리뷰, 수정 없음 |
+| `implementer` | gpt-6.1-terra | high | workspace-write | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 (장비로 가는 값은 안 받아요) |
+| `reviewer-lite` | gpt-6.1-terra | high | read-only | Standard 리뷰, 수정 없음 (장비로 가는 값은 안 받아요) |
 | `implementer-hard` | gpt-6.2-sol | medium | workspace-write | Hard 수정, UI·3D·CAD 포함 |
 | `reviewer` | gpt-6.2-sol | medium | read-only | Hard 리뷰 |
 | `implementer-high` | gpt-6.2-sol | high | workspace-write | Architecture 수정 (첫 선택), 막힌 Hard 수정 |
-| `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture 리뷰 (첫 선택), 막힌 Hard 리뷰 |
-| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical·Hardware 구현 첫 선택, sol high가 두 번 실패한 뒤 승급 |
-| `reviewer-critical` | gpt-6.2-astra | high | read-only | Critical·Hardware 독립 리뷰, Hardware 체크리스트 |
-| `architect` | gpt-6.2-astra | xhigh | workspace-write | 승급, astra high가 두 번 실패한 뒤에만 |
+| `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture 리뷰 (첫 선택), 막힌 Hard 리뷰. 또 막히면 `reviewer-critical` |
+| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical·Hardware 구현 첫 선택, `implementer-high`가 두 번 실패한 뒤 승급. 리뷰는 안 해요 |
+| `reviewer-critical` | gpt-6.2-astra | high | read-only | Critical·Hardware 리뷰 첫 선택, Hardware 체크리스트, 모든 리뷰 체인의 끝 |
+| `architect` | gpt-6.2-astra | xhigh | workspace-write | 구현 승급, `astra-hard`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | gpt-6.2-sol | medium | - | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## 설치
@@ -165,8 +172,12 @@ Claude Code:
 
 - 내장 `general-purpose`와 `Plan`은 메인 모델을 그대로 써요. `~/.claude/settings.json`에서 싸게 바꿔 두세요:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
-- 내장 `Explore`를 Haiku로 돌리려면 [`claude/extras/Explore.md`](claude/extras/Explore.md)를 `~/.claude/agents/Explore.md`로 복사하세요.
-- Fable을 못 쓰면 `architect`와 `critical`에서 `model: fable`을 `model: opus`로, `effort`를 `xhigh`로 바꾸세요.
+- `claude/extras/Explore.md`와 `claude/scripts/`(`usage.py`, `refresh.py`)는 플러그인이 설치해 주지 않아요. 저장소를 클론해서 쓰세요:
+  `git clone https://github.com/lsy041015/model-routing`
+- 내장 `Explore`를 Haiku로 돌리려면 클론한 폴더의 [`claude/extras/Explore.md`](claude/extras/Explore.md)를 `~/.claude/agents/Explore.md`로 복사하세요.
+- Fable을 못 쓰면 플러그인 캐시 안의 파일은 고치지 마세요. 업데이트하면 덮어써져요. 대신 `~/.claude/CLAUDE.md`에
+  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.` 한 줄을 넣으면
+  Agent 호출의 `model`·`effort` 덮어쓰기로 바뀌어서 업데이트해도 그대로예요.
 - 규칙을 항상 켜 두려면 `~/.claude/CLAUDE.md`에 `Before any Agent call, follow the model-routing skill.` 한 줄을 넣으세요.
 
 Codex CLI:
@@ -186,6 +197,13 @@ Codex 플러그인은 서브에이전트를 등록할 수 없어서, 클론한 �
 `gpt-6.2-sol` medium을 추천해요. 규칙을 항상 켜 두려면 `~/.codex/AGENTS.md`에
 `Before spawning a subagent, follow the model-routing skill.` 한 줄을 넣으세요.
 
+이전 버전에서 올릴 때:
+
+1. 클론한 폴더에서 `git pull`
+2. `sh codex/install.sh --force`
+3. 출력된 `[agents]` 블록으로 `config.toml`의 예전 `[agents]` 블록(`[agents]`와 모든 `[agents.<이름>]` 표)을 통째로 바꾸기. 빠진 역할 이름도 같이 알려 줘요
+4. 출력에 나온 예전 역할 파일(예: `implementer-xhigh.toml`)은 제안된 `rm` 줄로 지우기. 스크립트는 아무것도 지우지 않아요
+
 ### Hardware 프로필 켜기
 
 로봇, 장비, 펌웨어처럼 실제 장비로 값을 보내는 코드를 다룬다면 규칙 파일(Claude는 `~/.claude/CLAUDE.md`,
@@ -197,8 +215,10 @@ model-routing: Hardware profile on.
 
 켜면 장비로 가는 값이 바뀌는 변경은 Critical 첫 선택으로 시작하고, 실제 장비 시험 전에 다른 리뷰어(Codex는 읽기 전용 `reviewer-critical`)가 Critical 수준으로
 체크리스트(리밋과 포화, 비상 정지, 타임아웃과 링크 끊김, 단위와 좌표계, 모든 실패가 정지로 끝나는지)를 확인해요.
-프로필과 상관없이 모든 에이전트는 실제 장비, 로봇, 버스, 원격 호스트로 명령을 보내지 않아요. 브리프가 시켜도 안 보내고,
-오프라인 테스트나 시뮬레이션만 돌리고, 실제 장비가 필요하면 멈추고 알려요. 실제 장비 시험은 사람이 승인하고 직접 돌려요.
+프로필과 상관없이 모든 에이전트는 실제 장비, 로봇, 장비 버스로 명령을 보내지 않고, 다른 머신에 로그인하거나 명령을 돌리지도
+않아요(ssh, 원격 셸, 장비의 웹·API 엔드포인트). 브리프가 시켜도 안 하고, 필요하면 멈추고 알려요. 수정하거나 명령을 돌릴 수 있는
+에이전트에서는 이 규칙이 파일이나 브리프의 다른 어떤 허용보다 우선해요. 이런 에이전트는 오프라인 테스트나 시뮬레이션만 돌리고,
+배포는 변경과 정확한 명령만 준비해 두고 사용자나 메인 세션이 돌려요. 실제 장비 시험은 사람이 승인하고 직접 돌려요.
 자세한 기준은 [`core/profiles/hardware.md`](core/profiles/hardware.md)에 있어요.
 
 ## 측정
