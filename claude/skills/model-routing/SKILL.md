@@ -10,8 +10,10 @@ Apply the session defaults, find the task in the table, use its agent, then appl
 ## 0. Session and delegation defaults
 
 - `/clear` after each finished task; `/compact` at about 300K tokens; never keep one session past a day.
+- **Stay in main (do not delegate)** when orchestration overhead exceeds the task: 1-2 file mechanical/obvious edits, edits to 1-2 files already loaded in main's context, a single targeted lookup (1-2 Grep/Read calls), or sequential dependent steps on the same 1-2 files. Subagents start with a cold prompt cache and add brief + diff-check overhead.
+- **Reuse warm subagents**: for follow-ups on the same files/scope, resume the existing subagent via `SendMessage` (keeps its prompt cache warm) instead of spawning a fresh `Agent`.
 - Main does not do bulk reading: a lookup across 3 or more files, a log or large file, or any search sweep goes to `scout` / `reader`. Main keeps the decisions.
-- Independent pieces start in one message so they run at once: up to 5 read-only agents (`scout`, `reader`, `classifier`, `extractor`, `reviewer*`), up to 3 writing agents (`implementer*`, `architect`, `critical`, `writer`, `vision` when it edits), each writer with its own worktree when they share a repo.
+- Independent pieces start in one message so they run at once: up to 5 read-only agents (`scout`, `reader`, `classifier`, `extractor`, `reviewer*`, `researcher`), up to 3 writing agents (`implementer*`, `architect`, `critical`, `writer`, `vision` when it edits), each writer with its own worktree when they share a repo.
 - After an implementation, start the review on a different agent right away; main reads the diff and runs the checks.
 - Brief: name the files and range to read, one job per agent. Ask for the conclusion with `path:line`, at most 200 words.
 
@@ -34,8 +36,8 @@ Coding tiers use the cheapest variant at or above a quality floor (Standard Term
 | Architecture review | `reviewer` with `model: "fable"`, `effort: "medium"` | fable / medium | Reviews stay on the read-only reviewer; then `effort: "high"`, then stop. |
 | Visual output: UI design, 3D modeling, CAD drawings | `implementer-hard` | opus / medium | Hard at minimum; never Haiku or Sonnet. Renders and looks at the result (section 2). |
 | Browser / computer use, screenshot- or image-heavy loops, checking rendered output | `vision` | opus / medium | Long agentic loops over many images, on the Hard-tier model. |
-| Major refactor or migration, architecture decision, leading a multi-step plan (Architecture) | `architect` | fable / medium | Cheapest variant over the Architecture floor; cheaper and faster than Opus xhigh at about the same Intelligence Index. |
-| Deep research, scientific or quantitative analysis | `architect` (brief says research, read-only) | fable / medium | Same. |
+| Major refactor or migration, executing a multi-step architectural change (Architecture) | `architect` | fable / medium | Cheapest variant over the Architecture floor; cheaper and faster than Opus xhigh at about the same Intelligence Index. |
+| Architecture planning, trade-off design, deep research, scientific or quantitative analysis (read-only) | `researcher` | fable / medium | Same Architecture floor, mechanically read-only (no Edit/Write, read-only Bash guard). |
 | Security, data-loss risk, production paths (deploys, payments), final release review (Critical) | `implementer-hard` / `reviewer` with `effort: xhigh` | opus / xhigh | Cheapest variant over the Critical floor. Implementation: `critical` (fable / high) only after Opus xhigh fails twice. Review: `reviewer` with `model: "fable"`, `effort: "high"`, then stop. |
 | Easy: 1-2 files, mechanical, one obvious answer | main session | - | A brief and its check cost more than the task. |
 

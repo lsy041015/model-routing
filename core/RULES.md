@@ -31,7 +31,7 @@ task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 | Critical | Terminal-Bench >= 0.59 | opus / xhigh | astra / high |
 | Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
 
-Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), and `vision` (opus / medium, browser/image-heavy loops and visual checks).
+Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), `vision` (opus / medium, browser/image-heavy loops and visual checks), and `researcher` (fable / medium, mechanically read-only architecture planning and deep research).
 
 ## Difficulty (hardest signal wins)
 

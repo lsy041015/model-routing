@@ -51,7 +51,7 @@ class TestPluginConsistency(unittest.TestCase):
             if fn.endswith('.md')
         )
         agent_files.append(os.path.join(CLAUDE_DIR, 'extras', 'Explore.md'))
-        self.assertEqual(len(agent_files), 13)
+        self.assertEqual(len(agent_files), 14)
 
         for path in agent_files:
             meta, body = _parse_frontmatter(path)
@@ -74,7 +74,7 @@ class TestPluginConsistency(unittest.TestCase):
             skill = f.read()
         expected = {
             'scout', 'classifier', 'reader', 'extractor', 'implementer', 'implementer-hard',
-            'reviewer-lite', 'reviewer', 'writer', 'vision', 'architect', 'critical',
+            'reviewer-lite', 'reviewer', 'researcher', 'writer', 'vision', 'architect', 'critical',
         }
         actual = {fn[:-3] for fn in os.listdir(os.path.join(CLAUDE_DIR, 'agents')) if fn.endswith('.md')}
         self.assertEqual(actual, expected)
@@ -185,27 +185,79 @@ class TestUsageScript(unittest.TestCase):
 
 
 class TestGuardHook(unittest.TestCase):
+    def test_session_start_outputs_reminder(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            guard.main(['--session-start'])
+        data = json.loads(buf.getvalue())
+        self.assertEqual(data['hookSpecificOutput']['hookEventName'], 'SessionStart')
+        self.assertIn('model-routing', data['hookSpecificOutput']['additionalContext'])
+
     def test_blocks_max_effort_on_agent(self):
-        reason = guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'max'}})
-        self.assertIsNotNone(reason)
-        self.assertIsNone(guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'xhigh'}}))
+        self.assertEqual(guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'max'}})[0], 'deny')
+        self.assertEqual(guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'xhigh'}}), (None, None))
+
+    def test_blocks_mode_mismatch_and_nudges_missing_check(self):
+        self.assertEqual(
+            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
+                'subagent_type': 'model-routing:architect', 'prompt': 'Goal: review\nMode: review (no edits)',
+            }})[0],
+            'deny',
+        )
+        self.assertEqual(
+            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
+                'subagent_type': 'model-routing:scout', 'prompt': 'Goal: edit file\nMode: implement',
+            }})[0],
+            'deny',
+        )
+        self.assertEqual(
+            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
+                'subagent_type': 'model-routing:implementer', 'prompt': 'Goal: fix bug in foo.py',
+            }})[0],
+            'context',
+        )
+        self.assertEqual(
+            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
+                'subagent_type': 'model-routing:implementer', 'prompt': 'Goal: fix bug\nChecks: pytest tests/',
+            }}),
+            (None, None),
+        )
 
     def test_blocks_remote_and_device_in_subagent_only(self):
         for cmd in ('ssh user@robot ls', 'scp a.bin robot:/tmp/', 'cansend can0 123#DEADBEEF',
                     'cat /dev/ttyUSB0', 'rsync -av build/ host:/srv/app'):
-            self.assertIsNotNone(
-                guard.evaluate({'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': cmd}}),
-                cmd,
+            self.assertEqual(
+                guard.evaluate({'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': cmd}})[0],
+                'deny', cmd,
             )
             # Main session (no agent_type / agent_id) is allowed
-            self.assertIsNone(
+            self.assertEqual(
                 guard.evaluate({'tool_name': 'Bash', 'tool_input': {'command': cmd}}),
-                cmd,
+                (None, None), cmd,
             )
         # Normal local commands in subagent are allowed
-        self.assertIsNone(guard.evaluate({
+        self.assertEqual(guard.evaluate({
             'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': 'pytest tests/'},
-        }))
+        }), (None, None))
+
+    def test_blocks_mutations_in_readonly_bash_agents(self):
+        for agent in ('reviewer', 'model-routing:reviewer-lite', 'model-routing:researcher'):
+            for cmd in ('sed -i s/a/b/ foo.py', 'rm -rf tmpdir', 'git commit -m x',
+                        'echo hi > foo.py', 'pip install requests', 'systemctl restart foo'):
+                self.assertEqual(
+                    guard.evaluate({'tool_name': 'Bash', 'agent_type': agent, 'tool_input': {'command': cmd}})[0],
+                    'deny', f'{agent}: {cmd}',
+                )
+            for ok_cmd in ('pytest tests/ 2>&1', 'git diff HEAD', 'python3 -m unittest >/dev/null 2>&1',
+                           'rg TODO src/ > /tmp/out.txt'):
+                self.assertEqual(
+                    guard.evaluate({'tool_name': 'Bash', 'agent_type': agent, 'tool_input': {'command': ok_cmd}}),
+                    (None, None), f'{agent}: {ok_cmd}',
+                )
+        # Write-capable implementer can run mutating commands locally
+        self.assertEqual(guard.evaluate({
+            'tool_name': 'Bash', 'agent_type': 'implementer', 'tool_input': {'command': 'sed -i s/a/b/ foo.py'},
+        }), (None, None))
 
 
 if __name__ == '__main__':

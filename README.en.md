@@ -122,7 +122,7 @@ A few things I paid attention to:
 | Path | What |
 |---|---|
 | `core/` | shared rules, the Hardware profile `profiles/hardware.md`, the AA scraper `aa.py`, `sync.py` that copies them into each plugin |
-| `claude/` | Claude Code plugin: skill, 12 agents, `routing/routing.json` |
+| `claude/` | Claude Code plugin: skill, 13 agents, `SessionStart` + `PreToolUse` guard hooks (`hooks/`), `routing/routing.json` |
 | `codex/` | Codex plugin: skill, 12 role files + `install.sh`, `routing/gpt_rows.json` |
 
 Branches `core`, `claude` and `codex` are snapshots from the initial build; `main` is current.
@@ -141,7 +141,8 @@ Branches `core`, `claude` and `codex` are snapshots from the initial build; `mai
 | `implementer-hard` | opus | medium (then high, then xhigh; Critical / Hardware start at xhigh) | Hard change: unknown cause, concurrency, cross-module, no tests, performance, small migrations, UI / 3D / CAD, changes to what reaches a device |
 | `reviewer` | opus | medium (then high, then xhigh, then `model: "fable"` high; Critical / Hardware start at xhigh) | Hard and Critical review, audit or bug hunt, no edits; Architecture reviews with `model: "fable"`, `effort: "medium"` |
 | `vision` | opus | medium | browser, computer use, screenshot- or image-heavy loops, checking rendered output |
-| `architect` | fable | medium | Architecture implementation first pick: architecture decisions, major refactors, migrations, deep research; no reviews |
+| `architect` | fable | medium | Architecture implementation first pick: major refactors, migrations, multi-step architectural changes; read-only planning/research goes to `researcher`, reviews to `reviewer` |
+| `researcher` | fable | medium | read-only architecture planning, design trade-offs, deep research and quantitative analysis; no edits or code reviews |
 | `critical` | fable | high | implementation escalation only: after Opus xhigh (Hard, Critical / Hardware) or `architect` failed twice; no reviews |
 | main session | opus | medium | Easy 1-2 file changes, planning, final verification |
 
@@ -183,7 +184,7 @@ can't set for you:
 - No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
   `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.` It uses the Agent
   call's `model` / `effort` override, so it survives updates.
-- Rules always on: add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md`.
+- The plugin's `SessionStart` hook automatically injects a routing reminder at session start; optionally add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md` to reinforce it.
 
 Codex CLI:
 
@@ -253,8 +254,7 @@ over 200K, output, and estimated API cost. It warns when one session holds over 
   0.1x of list price. It is not what a subscription plan bills.
 - `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
   by id are covered only by its instructions.
-- `claude/hooks/guard.py` adds a `PreToolUse` guard against `effort: "max"` and subagent `ssh`/`scp`/`cansend`/device-node
-  (`/dev/ttyUSB*`, etc.) commands, but it is pattern-based; device web/API calls or indirect scripts still rely on agent instructions.
+- `claude/hooks/guard.py` provides `SessionStart` auto-activation and `PreToolUse` guards (`effort: "max"`, mode/role mismatches, file/git-mutating shell commands in `reviewer`/`researcher`, and subagent `ssh`/`scp`/`cansend`/device-node commands), but it is pattern-based; device web/API calls or indirect scripts still rely on agent instructions.
 - AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found" rather than writing wrong
   numbers.
 

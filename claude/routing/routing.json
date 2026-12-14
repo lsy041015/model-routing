@@ -47,9 +47,10 @@
       "floor": "intelligence >= 54",
       "pick": "claude-fable-5-2-medium",
       "agents": [
-        "architect"
+        "architect",
+        "researcher"
       ],
-      "note": "implementation: after two failed rounds, critical (fable/high, effort step on the same model), then stop and report; Architecture reviews go to reviewer with model fable, effort medium, then effort high, then stop"
+      "note": "implementation: after two failed rounds, critical (fable/high, effort step on the same model), then stop and report; read-only planning and deep research go to researcher (fable/medium); Architecture reviews go to reviewer with model fable, effort medium, then effort high, then stop"
     },
     "critical": {
       "floor": "terminal_bench >= 0.59",

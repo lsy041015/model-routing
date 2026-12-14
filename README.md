@@ -131,7 +131,7 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 | 경로 | 내용 |
 |---|---|
 | `core/` | 공통 규칙, Hardware 프로필 `profiles/hardware.md`, AA 수집 코드 `aa.py`, 이걸 각 플러그인에 복사하는 `sync.py` |
-| `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `PreToolUse` 가드 훅(`hooks/`), `routing/routing.json` |
+| `claude/` | Claude Code 플러그인: 스킬, 에이전트 13개, `SessionStart`·`PreToolUse` 가드 훅(`hooks/`), `routing/routing.json` |
 | `codex/` | Codex 플러그인: 스킬, 역할 파일 12개 + `install.sh`, `routing/gpt_rows.json` |
 
 `core`, `claude`, `codex` 브랜치는 처음 만들 때의 스냅샷이에요. 지금 내용은 `main`에 있어요.
@@ -150,7 +150,8 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 | `implementer-hard` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 xhigh부터) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 작은 마이그레이션, UI·3D·CAD, 장비로 가는 값 |
 | `reviewer` | opus | medium (실패하면 high, 그다음 xhigh, 그다음 `model: "fable"` high, Critical·Hardware는 xhigh부터) | Hard·Critical 리뷰, 감사, 버그 찾기, 수정 없음. Architecture 리뷰는 `model: "fable"`, `effort: "medium"`로 |
 | `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업, 렌더 결과 확인 |
-| `architect` | fable | medium | Architecture 구현 첫 선택: 아키텍처 결정, 대형 리팩터, 마이그레이션, 깊은 조사. 리뷰는 안 해요 |
+| `architect` | fable | medium | Architecture 구현 첫 선택: 대형 리팩터, 마이그레이션, 다단계 구조 변경. 읽기 전용 계획·조사는 `researcher`, 리뷰는 `reviewer` |
+| `researcher` | fable | medium | 읽기 전용 아키텍처 계획·설계 트레이드오프, 깊은 조사·정량 분석(수정·리뷰 안 함) |
 | `critical` | fable | high | 구현 승급만: Opus xhigh(Hard, Critical·Hardware)나 `architect`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | opus | medium | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
@@ -193,7 +194,7 @@ Claude Code:
 - Fable을 못 쓴다면 플러그인 캐시 안의 파일은 고치지 마세요. 업데이트하면 덮어써져요. 대신 `~/.claude/CLAUDE.md`에
   아래 한 줄을 넣으세요. Agent 호출의 `model`·`effort` 덮어쓰기로 바뀌어서 업데이트해도 그대로예요.
   `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.`
-- 규칙을 항상 켜 두려면 `~/.claude/CLAUDE.md`에 `Before any Agent call, follow the model-routing skill.` 한 줄을 넣으세요.
+- 플러그인의 `SessionStart` 훅이 세션 시작 시 라우팅 규칙을 자동 안내해요. 더 강하게 고정하고 싶을 때만 `~/.claude/CLAUDE.md`에 `Before any Agent call, follow the model-routing skill.` 한 줄을 추가하세요.
 
 Codex CLI:
 
@@ -274,9 +275,7 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
   구독 요금제의 실제 청구액도 아니라서, 에이전트끼리 비교하는 용도로만 보세요.
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
-- `claude/hooks/guard.py`가 `effort: "max"` 호출과 서브에이전트의 `ssh`/`scp`/`cansend`/장비 노드(`/dev/ttyUSB*` 등)
-  직접 접근을 `PreToolUse`에서 막아 주지만 패턴 기반이에요. 장비 웹·API 엔드포인트 호출이나 커스텀 스크립트 경유는
-  프롬프트 규칙으로 막혀요.
+- `claude/hooks/guard.py`가 `SessionStart` 자동 안내와 `PreToolUse` 가드(`effort: "max"`, 쓰기/읽기 모드 불일치, `reviewer`/`researcher`의 파일·git 변경 셸 명령, 서브에이전트의 `ssh`/`scp`/`cansend`/장비 노드 접근 차단)를 제공하지만 패턴 기반이에요. 장비 웹·API 엔드포인트 호출이나 커스텀 스크립트 경유는 프롬프트 규칙으로 막혀요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
   내고 멈춰요. 틀린 숫자를 쓰지는 않아요.
 
