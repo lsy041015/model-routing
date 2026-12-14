@@ -100,6 +100,21 @@ def mark_dominated(rows):
             and tuple(rb[x] for x in keys) != ka)
 
 
+def _write_json_atomic(path, data):
+    import os, tempfile
+    d = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(dir=d, prefix='.tmp_', suffix='.json')
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 def refresh(db_path, track, prefix, argv):
     """Fetch, print a table, and write the "models" key of db_path (other keys kept).
 
@@ -116,7 +131,11 @@ def refresh(db_path, track, prefix, argv):
     for k, v in rows.items():
         print(f"{k:30} {v['intelligence']!s:5} {v['terminal_bench']!s:5} {v['cost_per_task']!s:6} "
               f"{v['sec_per_task']!s:6} {v['hallucination']!s:5} {','.join(v.get('dominated_by') or [])}")
-    db = json.load(open(db_path)) if os.path.exists(db_path) else {}
+    if os.path.exists(db_path):
+        with open(db_path) as f:
+            db = json.load(f)
+    else:
+        db = {}
     lost = sorted(set(db.get('models', {})) - set(rows))
     if lost:
         print('missing vs db:', ', '.join(lost))
@@ -126,9 +145,12 @@ def refresh(db_path, track, prefix, argv):
         sys.exit('%s left untouched; pass --force to drop the missing variants' % db_path)
     db.setdefault('source', {}).update(url=BASE + track[0], fetched=datetime.date.today().isoformat())
     db['models'] = rows
-    with open(db_path, 'w') as f:
-        json.dump(db, f, indent=2, ensure_ascii=False)
-        f.write('\n')
+    if isinstance(db.get('tiers'), dict):
+        picks = pick(rows, tiers_from_db(db))
+        for tier, chosen in picks.items():
+            if chosen and isinstance(db['tiers'].get(tier), dict):
+                db['tiers'][tier]['pick'] = chosen
+    _write_json_atomic(db_path, db)
     print(f'wrote {len(rows)} variants to {db_path}')
     return rows
 
@@ -138,10 +160,27 @@ TIERS = (('standard', 'terminal_bench', 0.40), ('hard', 'terminal_bench', 0.50),
          ('architecture', 'intelligence', 54), ('critical', 'terminal_bench', 0.59))
 
 
-def pick(rows):
+def tiers_from_db(db):
+    """Read tier floors from db['tiers'] if present, falling back to TIERS."""
+    tiers = db.get('tiers') if isinstance(db, dict) else None
+    if not isinstance(tiers, dict):
+        return TIERS
+    out = []
+    for tier, default_key, default_floor in TIERS:
+        spec = tiers.get(tier)
+        floor_str = spec.get('floor') if isinstance(spec, dict) else None
+        m = re.fullmatch(r'\s*([a-z_]+)\s*>=\s*([0-9.]+)\s*', floor_str or '')
+        if m:
+            out.append((tier, m.group(1), float(m.group(2))))
+        else:
+            out.append((tier, default_key, default_floor))
+    return tuple(out)
+
+
+def pick(rows, tiers=TIERS):
     """{tier: variant}: cheapest non-max reasoning variant meeting the tier's floor (ties: faster)."""
     out = {}
-    for tier, key, floor in TIERS:
+    for tier, key, floor in tiers:
         ok = [(v['cost_per_task'], v['sec_per_task'], k) for k, v in rows.items()
               if v.get('effort') not in (None, 'max') and v.get('cost_per_task') is not None
               and v.get('sec_per_task') is not None and (v.get(key) or 0) >= floor]
@@ -151,9 +190,12 @@ def pick(rows):
 
 def print_picks(db_path):
     """--pick: print each tier's pick from the stored rows in db_path (no network)."""
-    rows = json.load(open(db_path))['models']
-    picks = pick(rows)
-    for tier, key, floor in TIERS:
+    with open(db_path) as f:
+        db = json.load(f)
+    rows = db['models']
+    tiers = tiers_from_db(db)
+    picks = pick(rows, tiers)
+    for tier, key, floor in tiers:
         k = picks[tier]
         v = rows.get(k) or {}
         print(f"{tier:13} {key}>={floor:<5} {k or 'none: keep current allocation'!s:30} "

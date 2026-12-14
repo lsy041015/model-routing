@@ -31,7 +31,10 @@ All four: 1M-token context, 128K max output. `/effort` shows your current level.
 | fable-5.2 high | 61.8 | 0.596 | 0.714 | 9.08 | 878 | 111 | 24.1 |
 
 Tool workflows = AutomationBench. Output speed is Haiku ~2x Opus/Fable, but time
-per task is driven by tokens spent, not speed.
+per task is driven by tokens spent, not speed. Three additional rows exist in
+`routing/routing.json` and are omitted above because they are never picked:
+`sonnet-5.5 low` (TB 0.207, $0.51), `sonnet-5.5 max` (TB 0.636, $10.02, 1938 s),
+and `fable-5.2 xhigh` (II 62.2, TB 0.616, $14.83, 1532 s).
 
 Reading the table:
 - Opus max vs xhigh: +1.7 intelligence, same Terminal-Bench, +66% cost, +56%

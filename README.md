@@ -52,7 +52,7 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 |---|---|---|---|
 | Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / xhigh, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 읽기 전용 `reviewer-critical` astra / high가 리뷰 |
 | 승급 | 구현만: Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
-| 리뷰 승급 | 리뷰가 두 번 부실하게 나온 뒤 | `reviewer`에 `model: "fable"`, `effort: "high"` | 없음: `reviewer-critical`에서 멈춤 |
+| 리뷰 승급 | 리뷰가 부실해서 한 번 보완한 뒤에도 부족할 때 | `reviewer`에 `model: "fable"`, `effort: "high"` | 없음: `reviewer-critical`에서 멈춤 |
 
 ### 단계별 작업 항목
 
@@ -131,7 +131,7 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 | 경로 | 내용 |
 |---|---|
 | `core/` | 공통 규칙, Hardware 프로필 `profiles/hardware.md`, AA 수집 코드 `aa.py`, 이걸 각 플러그인에 복사하는 `sync.py` |
-| `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `routing/routing.json` |
+| `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `PreToolUse` 가드 훅(`hooks/`), `routing/routing.json` |
 | `codex/` | Codex 플러그인: 스킬, 역할 파일 12개 + `install.sh`, `routing/gpt_rows.json` |
 
 `core`, `claude`, `codex` 브랜치는 처음 만들 때의 스냅샷이에요. 지금 내용은 `main`에 있어요.
@@ -251,7 +251,7 @@ Critical 수준으로 체크리스트를 확인해요(Codex는 읽기 전용 `re
 
 ```
 python3 -I claude/scripts/usage.py 2026-11-01 [CUTOFF]   # ~/.claude/projects
-python3 -I claude/scripts/usage.py --tokens 7            # 최근 7일 토큰이 어느 에이전트에서 나갔는지
+python3 -I claude/scripts/usage.py --tokens 7 [--normalize]  # 최근 7일 토큰이 어느 에이전트에서 나갔는지
 python3 -I codex/scripts/usage.py 2026-11-01 [CUTOFF]    # ~/.codex/state_<n>.sqlite
 python3 -I codex/scripts/usage.py --tokens 7             # 같은 보기, rollout 파일 기준
 python3 -I <plugin>/scripts/refresh.py --dry-run         # AA 숫자 다시 받기
@@ -274,6 +274,9 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
   구독 요금제의 실제 청구액도 아니라서, 에이전트끼리 비교하는 용도로만 보세요.
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
+- `claude/hooks/guard.py`가 `effort: "max"` 호출과 서브에이전트의 `ssh`/`scp`/`cansend`/장비 노드(`/dev/ttyUSB*` 등)
+  직접 접근을 `PreToolUse`에서 막아 주지만 패턴 기반이에요. 장비 웹·API 엔드포인트 호출이나 커스텀 스크립트 경유는
+  프롬프트 규칙으로 막혀요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
   내고 멈춰요. 틀린 숫자를 쓰지는 않아요.
 

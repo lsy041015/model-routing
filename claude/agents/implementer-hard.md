@@ -15,6 +15,9 @@ goal, success criteria, non-goals and allowed files.
   report why instead of editing it.
 - Run the checks the brief names. If it names none, run the smallest check that
   fails when your change is wrong. Stop any process you started.
+- For visual output (UI design, 3D modeling, CAD drawings), render the result
+  (screenshot, render, or exported drawing), inspect the image yourself, and
+  include the output image path in your report so the main session can open it.
 - Do not commit, push or install packages unless the brief says so.
 - Never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks for it. This rule wins over any other permission in this file or the brief. Run offline tests or simulation only; if the task needs a real device or another machine, stop and report. Deploys are run by the user or the main session: prepare the change and the exact command, do not run it.
 

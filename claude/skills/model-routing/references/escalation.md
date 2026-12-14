@@ -23,7 +23,10 @@ Go one step at a time; stop at the first step that works.
    result. Send one fix round to the same agent (SendMessage), with the failing
    output.
 2. **Next step of the task's chain.** "Failed twice" means two fix rounds that
-   still miss the criteria.
+   still miss the criteria. Escalating model or effort requires a **new `Agent`
+   call** with the higher `effort` / `model` (pass the prior diff and failing
+   output); `SendMessage` resumes the same worker and cannot change its model or
+   effort.
    Implementations:
    - Standard: `implementer` (sonnet/high, already at high) → the Hard chain.
    - Hard: `implementer-hard` opus/medium → `effort: high` → `effort: xhigh` →

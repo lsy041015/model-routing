@@ -31,6 +31,8 @@ task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 | Critical | Terminal-Bench >= 0.59 | opus / xhigh | astra / high |
 | Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
 
+Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), and `vision` (opus / medium, browser/image-heavy loops and visual checks).
+
 ## Difficulty (hardest signal wins)
 
 - **Easy**: 1-2 files, mechanical (rename, config, boilerplate, docs), or one obvious answer. Stays in the main session.
@@ -98,6 +100,6 @@ exact command).
 
 ## Limits
 
-- Never use `max` (or any effort above the table) unless the user names it: on AA it costs far more for the same Terminal-Bench score.
+- Never use `max` (or any effort above the table) unless the user names it: on AA it costs far more with sharp diminishing returns (Opus max matches Opus xhigh on Terminal-Bench at +66% cost; Sonnet max costs 2.45x Sonnet xhigh and runs >30 min/task).
 - At most 5 read-only and 3 writing agents at once (see Session and delegation defaults). A lead with many cheap workers pays off only when the work exceeds one context window; for one chain of dependent steps, use one agent.
 - Benchmarks (Artificial Analysis) are a proxy. Measure on your own tasks before trusting a tier for a recurring workload (each plugin ships a `usage.py`).

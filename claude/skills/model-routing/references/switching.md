@@ -23,6 +23,9 @@
   4.5. Pin it with `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
 - `opusplan` (plan on Opus, edit on Sonnet) puts code edits on the smaller
   model, the opposite of this routing. Measure before adopting.
+- **No Fable access**: do not edit agent files in the plugin cache (updates
+  overwrite them). Add one line to `~/.claude/CLAUDE.md`:
+  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.`
 
 ## Advisor tool (beta)
 

@@ -4,6 +4,12 @@
     "index": "Artificial Analysis Intelligence Index v4.3.2 (10 evals)",
     "fetched": "2026-11-18"
   },
+  "track": [
+    "claude-sonnet-5-5",
+    "claude-opus-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2"
+  ],
   "metrics": {
     "intelligence": "AA Intelligence Index (0-100)",
     "terminal_bench": "Terminal-Bench pass rate; closest AA proxy for agentic coding",
@@ -54,6 +60,14 @@
       ],
       "note": "pass effort xhigh; Hardware profile (opt-in) uses this tier; implementation: critical (fable/high) only after Opus xhigh failed twice; review: reviewer with model fable, effort high; then stop and report"
     }
+  },
+  "other_agents": {
+    "scout": "claude-haiku-5-5-low (read-only lookup)",
+    "classifier": "claude-haiku-5-5-medium (high-volume classification/tagging; Claude-only)",
+    "reader": "claude-haiku-5-5-high (text-only fact extraction/summary)",
+    "extractor": "claude-sonnet-5-5-medium (account-tool loops and web investigation)",
+    "writer": "claude-sonnet-5-5-high (documents, slides, spreadsheets, reports; Claude-only)",
+    "critical": "claude-fable-5-2-high (implementation escalation only, after Opus xhigh or architect failed twice)"
   },
   "rules": [
     "Each coding tier is the cheapest non-max variant at or above its floor (cost per task, ties: faster); recompute with scripts/refresh.py --pick.",

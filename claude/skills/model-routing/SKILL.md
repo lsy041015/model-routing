@@ -17,7 +17,7 @@ Apply the session defaults, find the task in the table, use its agent, then appl
 
 ## 1. Pick by task
 
-Coding tiers use the cheapest variant at or above a quality floor (Standard Terminal-Bench >= 0.40, Hard >= 0.50, Architecture Intelligence Index >= 54, Critical Terminal-Bench >= 0.59; never `max`). `scripts/refresh.py --pick` recomputes them.
+Coding tiers use the cheapest variant at or above a quality floor (Standard Terminal-Bench >= 0.40, Hard >= 0.50, Architecture Intelligence Index >= 54, Critical Terminal-Bench >= 0.59; never `max`). `${CLAUDE_PLUGIN_ROOT}/scripts/refresh.py --pick` (or `claude/scripts/refresh.py --pick` from a repo clone) recomputes them.
 
 | Task | Agent | Model / effort | Why |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Coding tiers use the cheapest variant at or above a quality floor (Standard Term
 | Classify, tag, route or extract fields from many short items | `classifier` | haiku / medium | Lowest cost and latency; output is checkable. |
 | Facts or summary from text already at hand: files, logs, pasted docs, a known URL | `reader` | haiku / high | No account tools needed; ~1/5 the cost of Sonnet medium with a lower hallucination rate. Thin or doubtful result: rerun on `extractor`. |
 | Facts found by searching mail, chat or drive, or following many web pages | `extractor` | sonnet / medium | Tool-call loops; Haiku scores far lower on tool workflows. |
-| Repeated agent tasks: investigation, triage, drafting replies | `extractor` | sonnet / medium | Well-defined repeat work rarely needs a bigger model. |
+| Repeated agent tasks: investigation, triage, drafting reply text (returned in reply; never sends or saves drafts) | `extractor` | sonnet / medium | Well-defined repeat work rarely needs a bigger model. |
 | Bug fix, feature from a spec, 2-5 files, tests exist (Standard) | `implementer` | sonnet / high | Cheapest variant over the Standard floor (Sonnet medium is below it). Fails after one fix round: `implementer-hard`. |
 | Standard code review, 2-5 files | `reviewer-lite` | sonnet / high | Same floor, no edits. Doubtful result: `reviewer`. Not for changes to what reaches a physical device (at least Hard). |
 | Documents, slides, spreadsheets, reports | `writer` | sonnet / high | Fast iteration, strong eye for layout. Complex financial model or large source pile: `architect`. |
@@ -48,7 +48,8 @@ Main session (not a subagent):
 
 - Any Critical signal (security, data loss, production paths, release review) → `implementer-hard` / `reviewer` with `effort: xhigh`, whatever the table said; `critical` only for implementations after Opus xhigh fails twice. Critical means the change itself alters what reaches production; other work inside such a repo stays at its normal tier.
 - Hardware is an opt-in profile, off by default. Only when the user's rules turn it on, load `references/hardware.md`: changes that alter what reaches a physical device go the Critical path, with a mandatory independent review before any real-device test. With the profile off, rate device work by the normal signals, but any change to what reaches a physical device (command values, stop/safety paths, limits, firmware, control timing, calibration, device buses, and a UI control that sends commands or limits to a device) is at least Hard; only UI styling stays plain Hard. Every agent in this plugin carries the rule: never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks; a task that needs that stops and reports. In agents that can edit or run commands it wins over any other permission in the agent file or the brief; they run offline tests or simulation only, and deploys are run by the user or main.
-- Visual output (UI design, 3D modeling, CAD drawings) is Hard at minimum. The worker renders it (screenshot, render, exported drawing), looks at the image and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
+- Visual output (UI design, 3D modeling, CAD drawings) is Hard at minimum. The worker (`implementer-hard`) renders it (screenshot, render, exported drawing), looks at the image and reports the path; use `vision` for dedicated browser/visual verification loops, and main opens the reported image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
+- No-Fable override: if the user's rules include `model-routing: no Fable`, replace any `fable` step (`architect`, `critical`, or `reviewer` with `model: "fable"`) by passing `model: "opus"`, `effort: "xhigh"` in the `Agent` call (see `references/switching.md`).
 - A clear spec does not make work easy: performance optimization and migrations of 5 files or fewer that can be rolled back go to `implementer-hard`; migrations that change schemas or data or span several modules go to `architect`.
 - Escalation chains (each step after one fix round; "failed twice" = two fix rounds still missing the criteria; end of every chain: stop and report). Reviews never escalate to a write-capable agent (`architect`, `critical`):
   - Implementation, Standard → Hard: `implementer` (sonnet/high) → `implementer-hard` (opus/medium) → `effort: high` → `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
@@ -75,5 +76,5 @@ Main session (not a subagent):
 - `references/escalation.md`: a result failed or looks weak; batch re-run strategy (never for Critical, Hardware or device-floor work); brief template.
 - `references/costs.md`: comparing cost or speed; prices, benchmark tables, cache and context costs.
 - `references/switching.md`: changing the main session's model, mixing models, API compatibility when moving a request between models.
-- `references/measure.md`: choosing between models for a recurring workload on your own data; `scripts/usage.py --tokens` for where the tokens went.
+- `references/measure.md`: choosing between models for a recurring workload on your own data; `${CLAUDE_PLUGIN_ROOT}/scripts/usage.py --tokens` (or `claude/scripts/usage.py --tokens` from a repo clone) for where the tokens went.
 - `references/hardware.md`: only when the user's rules turn the Hardware profile on.

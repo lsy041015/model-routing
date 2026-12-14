@@ -49,7 +49,7 @@ Intelligence Index 54 for Architecture, Terminal-Bench 0.59 for Critical. Ties g
 |---|---|---|---|
 | Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / xhigh, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
 | Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
-| Review escalation | after a review came back thin twice | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
+| Review escalation | after a thin review still falls short following one follow-up | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
 
 ### What goes in each tier
 
@@ -230,7 +230,7 @@ command) but run by the user or the main session. A real-device test is approved
 
 ```
 python3 -I claude/scripts/usage.py 2026-11-01 [CUTOFF]   # ~/.claude/projects
-python3 -I claude/scripts/usage.py --tokens 7            # which agents the last 7 days' tokens went to
+python3 -I claude/scripts/usage.py --tokens 7 [--normalize]  # which agents the last 7 days' tokens went to
 python3 -I codex/scripts/usage.py 2026-11-01 [CUTOFF]    # ~/.codex/state_<n>.sqlite
 python3 -I codex/scripts/usage.py --tokens 7             # same view, from rollout files
 python3 -I <plugin>/scripts/refresh.py --dry-run         # re-pull AA numbers
@@ -253,6 +253,8 @@ over 200K, output, and estimated API cost. It warns when one session holds over 
   0.1x of list price. It is not what a subscription plan bills.
 - `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
   by id are covered only by its instructions.
+- `claude/hooks/guard.py` adds a `PreToolUse` guard against `effort: "max"` and subagent `ssh`/`scp`/`cansend`/device-node
+  (`/dev/ttyUSB*`, etc.) commands, but it is pattern-based; device web/API calls or indirect scripts still rely on agent instructions.
 - AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found" rather than writing wrong
   numbers.
 
