@@ -5,18 +5,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" --session-start"
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\" --session-start",
+            "onFailure": "continue"
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Bash|Monitor|mcp__terminal__run_in_terminal",
+        "matcher": "Agent|Bash|PowerShell|Monitor|mcp__terminal__run_in_terminal",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\""
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\"",
+            "onFailure": "continue"
           }
         ]
       }

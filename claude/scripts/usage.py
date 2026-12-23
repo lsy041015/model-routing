@@ -5,7 +5,7 @@ Usage: python3 -I claude/scripts/usage.py SINCE_ISO [CUTOFF_ISO] [--root DIR] [-
        python3 -I claude/scripts/usage.py --tokens [DAYS=7] [--root DIR] [--normalize]
   SINCE        only runs that started at or after this time (e.g. 2026-11-18)
   CUTOFF       optional: split the counts into before/after (e.g. a rule change)
-  --root       transcripts folder (default ~/.claude/projects)
+  --root       transcripts folder (default $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects)
   --tokens     where the tokens went in the last DAYS, per agent (main session included)
   --normalize  strip plugin namespace prefix (e.g. model-routing:scout -> scout)
 Each run is counted by its own start time, so long sessions spanning SINCE are included.
@@ -17,6 +17,7 @@ STANDARD = 'implementer'  # the Standard-tier agent; zero runs means Standard wo
 # Cache-read price as a fraction of list input price, per references/costs.md "Cache read" column
 # (Haiku $0.01 of $0.10, Sonnet $0.10 of $2, Opus $0.20 of $4, Fable $0.20 of $8).
 CACHE_READ = {'haiku': 0.1, 'sonnet': 0.05, 'opus': 0.05, 'fable': 0.025}
+SYNTHETIC = '<synthetic>'  # Claude Code's own error messages, not a model call
 VALID_EFFORTS = {'minimal', 'low', 'medium', 'high', 'xhigh', 'max'}
 
 
@@ -40,7 +41,7 @@ def read_agent_type(meta_path, normalize=False):
     if not os.path.exists(meta_path):
         return '?'
     try:
-        with open(meta_path, errors='ignore') as f:
+        with open(meta_path, encoding='utf-8', errors='ignore') as f:
             agent = json.load(f).get('agentType') or '?'
     except (OSError, ValueError):
         return '?'
@@ -48,7 +49,7 @@ def read_agent_type(meta_path, normalize=False):
 
 
 def load_prices(db_path=DB):
-    with open(db_path) as f:
+    with open(db_path, encoding='utf-8') as f:
         models = json.load(f)['models']
     return {v['model']: (v['price_in'], v['price_out']) for v in models.values()
             if v.get('price_in') is not None}
@@ -102,6 +103,7 @@ def tokens(days, root, normalize=False, db_path=DB):
     agg = collections.defaultdict(lambda: [0, 0, 0, 0, 0.0])  # calls, input-side, output, >200K, $
     sess = collections.Counter()
     unpriced = collections.Counter()
+    counted = set()  # a forked session copies the messages before the fork
     paths = (glob.glob(os.path.join(root, '*', '*.jsonl'))
              + glob.glob(os.path.join(root, '*', '*', 'subagents', '*.jsonl')))
     for path in paths:
@@ -116,7 +118,7 @@ def tokens(days, root, normalize=False, db_path=DB):
         sid = path.split(os.sep)[-3] if sub else os.path.basename(path)[:-6]
         seen = {}
         try:
-            with open(path, errors='ignore') as f:
+            with open(path, encoding='utf-8', errors='ignore') as f:
                 for idx, line in enumerate(f):
                     if '"usage"' not in line:
                         continue
@@ -124,18 +126,21 @@ def tokens(days, root, normalize=False, db_path=DB):
                         d = json.loads(line)
                     except ValueError:
                         continue
-                    m = d.get('message') or {}
-                    if not (isinstance(m, dict) and isinstance(m.get('usage'), dict)):
+                    m = d.get('message') if isinstance(d, dict) else None
+                    if not (isinstance(m, dict) and isinstance(m.get('usage'), dict)) or m.get('model') == SYNTHETIC:
                         continue
                     ts = parse_ts(d.get('timestamp'))
                     if ts is None or ts < cut_dt:
                         continue
-                    mid = m.get('id') or f'_noid_{idx}'
+                    mid = m.get('id') or (path, idx)
                     prev_model, prev_u = seen.get(mid, (None, None))
                     seen[mid] = (m.get('model') or prev_model, _merge_usage(prev_u, m['usage']))
         except OSError:
             continue
-        for model, u in seen.values():
+        for mid, (model, u) in seen.items():
+            if mid in counted:
+                continue
+            counted.add(mid)
             cr, cw, i, o = (u.get(k) or 0 for k in ('cache_read_input_tokens', 'cache_creation_input_tokens',
                                                      'input_tokens', 'output_tokens'))
             p = lookup_price(model, prices)
@@ -174,17 +179,19 @@ def read_run(path):
     """(start datetime, model, effort, output tokens) of one subagent transcript."""
     first, model, best, effort = None, None, {}, '?'
     try:
-        with open(path, errors='ignore') as f:
+        with open(path, encoding='utf-8', errors='ignore') as f:
             for idx, line in enumerate(f):
                 try:
                     d = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(d, dict):
+                    continue
                 if first is None:
                     first = parse_ts(d.get('timestamp'))
                 if d.get('type') == 'assistant':
                     m = d.get('message') or {}
-                    if isinstance(m, dict):
+                    if isinstance(m, dict) and m.get('model') != SYNTHETIC:
                         model = model or m.get('model')
                         out = (m.get('usage') or {}).get('output_tokens') or 0
                         mid = m.get('id') or f'_noid_{idx}'
@@ -233,7 +240,7 @@ def count_runs(since_str, cut_str, root, normalize=False):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    root = os.path.expanduser('~/.claude/projects')
+    root = os.path.join(os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude'), 'projects')
     normalize = False
     use_tokens = False
     days = None
@@ -241,6 +248,9 @@ def main(argv=None):
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a in ('-h', '--help'):
+            print(__doc__.strip())
+            return
         if a == '--root':
             if i + 1 >= len(argv) or argv[i + 1].startswith('--'):
                 sys.exit('--root needs a folder, e.g. --root ~/.claude/projects')
@@ -262,7 +272,7 @@ def main(argv=None):
             else:
                 days = 7
                 i += 1
-        elif a.startswith('--'):
+        elif a.startswith('-'):
             sys.exit(f'unknown option: {a}')
         else:
             pos.append(a)

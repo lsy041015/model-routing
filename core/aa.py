@@ -37,6 +37,8 @@ def fetch(track, prefix):
             continue
         slugs |= set(re.findall(r'"slug":"(%s[a-z0-9.-]+)","name":"[^"]*","releaseSlug":"(?:%s)"'
                                 % (re.escape(prefix), alt), pages[slug]))
+    if not pages:
+        sys.exit('could not read any page from artificialanalysis.ai (offline or blocked?); nothing was changed')
     for slug in sorted(slugs - set(pages)):
         try:
             pages[slug] = get(BASE + slug)
@@ -113,7 +115,7 @@ def _write_json_atomic(path, data):
     d = os.path.dirname(os.path.abspath(path))
     fd, tmp = tempfile.mkstemp(dir=d, prefix='.tmp_', suffix='.json')
     try:
-        with os.fdopen(fd, 'w') as f:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
             f.write('\n')
         os.replace(tmp, path)
@@ -151,7 +153,7 @@ def refresh(db_path, track, prefix, argv):
         print(f"{k:30} {v['intelligence']!s:5} {v['terminal_bench']!s:5} {v['cost_per_task']!s:6} "
               f"{v['sec_per_task']!s:6} {v['hallucination']!s:5} {','.join(v.get('dominated_by') or [])}")
     if os.path.exists(db_path):
-        with open(db_path) as f:
+        with open(db_path, encoding='utf-8') as f:
             db = json.load(f)
     else:
         db = {}
@@ -219,7 +221,7 @@ def pick(rows, tiers):
 
 def print_picks(db_path):
     """--pick: print each tier's pick from the stored rows in db_path (no network)."""
-    with open(db_path) as f:
+    with open(db_path, encoding='utf-8') as f:
         db = json.load(f)
     rows = db['models']
     tiers = tiers_from_db(db)

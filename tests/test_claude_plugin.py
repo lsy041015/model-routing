@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Consistency and unit tests for the model-routing plugins (Claude Code, plus the Codex role files and data)."""
-import contextlib, datetime, io, json, os, re, subprocess, sys, tempfile, unittest
+import contextlib, datetime, io, json, os, random, re, shutil, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLAUDE_DIR = os.path.join(ROOT, 'claude')
@@ -18,7 +19,7 @@ SAFETY_OVERRIDE = 'This rule wins over any other permission in this file or the 
 
 
 def _parse_frontmatter(path):
-    with open(path) as f:
+    with open(path, encoding='utf-8') as f:
         text = f.read()
     m = re.match(r'^---\n(.*?)\n---\n(.*)$', text, re.S)
     assert m, f'missing YAML frontmatter in {path}'
@@ -41,7 +42,7 @@ class TestPluginConsistency(unittest.TestCase):
     def test_manifests_valid_json(self):
         for rel in ('.claude-plugin/marketplace.json', 'claude/.claude-plugin/plugin.json',
                     'claude/hooks/hooks.json', 'claude/routing/routing.json'):
-            with open(os.path.join(ROOT, rel)) as f:
+            with open(os.path.join(ROOT, rel), encoding='utf-8') as f:
                 data = json.load(f)
             self.assertIsInstance(data, dict)
 
@@ -71,7 +72,7 @@ class TestPluginConsistency(unittest.TestCase):
                 self.assertIn(SAFETY_OVERRIDE, body, f'command/write-capable agent missing override clause: {path}')
 
     def test_skill_agents_exist_on_disk(self):
-        with open(os.path.join(CLAUDE_DIR, 'skills', 'model-routing', 'SKILL.md')) as f:
+        with open(os.path.join(CLAUDE_DIR, 'skills', 'model-routing', 'SKILL.md'), encoding='utf-8') as f:
             skill = f.read()
         expected = {
             'scout', 'classifier', 'reader', 'extractor', 'implementer', 'implementer-hard',
@@ -83,7 +84,7 @@ class TestPluginConsistency(unittest.TestCase):
             self.assertIn(f'`{name}`', skill, f'agent {name} missing from SKILL.md')
 
     def _db(self, *rel):
-        with open(os.path.join(ROOT, *rel)) as f:
+        with open(os.path.join(ROOT, *rel), encoding='utf-8') as f:
             return json.load(f)
 
     def test_stored_picks_match_aa_pick(self):
@@ -113,7 +114,7 @@ class TestPluginConsistency(unittest.TestCase):
 
     def test_docs_match_roles_and_floors(self):
         def read(*rel):
-            with open(os.path.join(ROOT, *rel)) as f:
+            with open(os.path.join(ROOT, *rel), encoding='utf-8') as f:
                 return f.read()
         dbs = self._db('claude', 'routing', 'routing.json'), self._db('codex', 'routing', 'gpt_rows.json')
         rows = [f"| `{fn[:-3]}` | {meta['model']} | {meta['effort']}"
@@ -134,18 +135,18 @@ class TestPluginConsistency(unittest.TestCase):
                              rf'\| {tier.capitalize()} \| [\w -]+ >= {floors[0][tier]}; {floors[1][tier]} \|')
 
     def test_codex_track_covers_stored_rows(self):
-        with open(os.path.join(CODEX_DIR, 'scripts', 'refresh.py')) as f:
+        with open(os.path.join(CODEX_DIR, 'scripts', 'refresh.py'), encoding='utf-8') as f:
             track = set(re.findall(r"'(gpt-[a-z0-9-]+)'", f.read()))
         self.assertEqual(track, {v['model'] for v in self._db('codex', 'routing', 'gpt_rows.json')['models'].values()})
 
     def test_codex_role_files_match_gpt_rows(self):
         assigned = self._assigned(self._db('codex', 'routing', 'gpt_rows.json'))
-        with open(os.path.join(CODEX_DIR, 'agents.toml')) as f:
+        with open(os.path.join(CODEX_DIR, 'agents.toml'), encoding='utf-8') as f:
             registered = dict(re.findall(r'\[agents\.([\w-]+)\]\ndescription = "[^"]* (\S+ \w+)\."', f.read()))
         self.assertEqual(set(assigned), {fn[:-5] for fn in os.listdir(os.path.join(CODEX_DIR, 'agents'))})
         self.assertEqual(set(assigned), set(registered))
         for name, (model, effort) in assigned.items():
-            with open(os.path.join(CODEX_DIR, 'agents', f'{name}.toml')) as f:
+            with open(os.path.join(CODEX_DIR, 'agents', f'{name}.toml'), encoding='utf-8') as f:
                 got = dict(re.findall(r'^(model|model_reasoning_effort) = "([^"]+)"', f.read(), re.M))
             self.assertEqual((got['model'].replace('.', '-'), got['model_reasoning_effort']), (model, effort), name)
             self.assertEqual(registered[name], f"{got['model']} {effort}", name)
@@ -193,7 +194,7 @@ class TestRefresh(unittest.TestCase):
             return str(e)
 
     def stored(self):
-        with open(self.path) as f:
+        with open(self.path, encoding='utf-8') as f:
             return json.load(f)
 
     def assert_refused(self, reason):
@@ -231,7 +232,7 @@ class TestRefresh(unittest.TestCase):
     def test_refuses_to_change_or_lose_a_pick(self):
         db = self.stored()
         db['tiers'] = {'hard': {'floor': 'terminal_bench >= 0.5', 'pick': 'claude-a-low'}}
-        with open(self.path, 'w') as f:
+        with open(self.path, 'w', encoding='utf-8') as f:
             json.dump(db, f)
         self.recs['claude-a-low']['terminalBench41'] = 0.4
         self.assert_refused('hard pick changes from claude-a-low to claude-a-medium')
@@ -266,6 +267,11 @@ class TestRefresh(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 aa.tiers_from_db({'tiers': {'hard': {'floor': floor}}})
 
+    def test_offline_is_not_reported_as_a_format_change(self):
+        with mock.patch.object(aa, 'get', side_effect=OSError('offline')), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(SystemExit, 'could not read any page'):
+                self.real_fetch(('claude-opus-5-6',), 'claude-')
+
     def test_unknown_option_stops_before_fetching(self):
         # The dead proxy keeps a broken check from fetching and overwriting the repo's data files.
         env = {**os.environ, 'https_proxy': 'http://127.0.0.1:1', 'no_proxy': ''}
@@ -275,7 +281,7 @@ class TestRefresh(unittest.TestCase):
                                    env=env, capture_output=True, text=True, timeout=60)
                 return r.returncode, r.stdout, r.stderr
             path = os.path.join(plugin, 'routing', data)
-            with open(path) as f:
+            with open(path, encoding='utf-8') as f:
                 before = f.read()
             for args in (['--dryrun'], ['dry-run'], ['--dry-run', '--forse'], ['--pick', '--track=claude-a'],
                          ['--track', 'claude-a', 'claude-b']):
@@ -288,7 +294,7 @@ class TestRefresh(unittest.TestCase):
             self.assertEqual(run('--pick')[0], 0)
             known = ['--dry-run', '--force'] + (['--track', 'claude-a'] if plugin == CLAUDE_DIR else [])
             self.assertNotIn('unknown option', run(*known)[2])
-            with open(path) as f:
+            with open(path, encoding='utf-8') as f:
                 self.assertEqual(f.read(), before)
 
 
@@ -297,11 +303,11 @@ class TestUsageScript(unittest.TestCase):
         sub_dir = os.path.join(root, proj, sid, 'subagents')
         os.makedirs(sub_dir, exist_ok=True)
         jsonl = os.path.join(sub_dir, f'{aid}.jsonl')
-        with open(jsonl, 'w') as f:
+        with open(jsonl, 'w', encoding='utf-8') as f:
             for item in lines:
                 f.write(json.dumps(item) + '\n')
         if agent_type is not None:
-            with open(os.path.join(sub_dir, f'{aid}.meta.json'), 'w') as f:
+            with open(os.path.join(sub_dir, f'{aid}.meta.json'), 'w', encoding='utf-8') as f:
                 if agent_type == '__CORRUPT__':
                     f.write('{bad json')
                 else:
@@ -340,7 +346,7 @@ class TestUsageScript(unittest.TestCase):
             now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
             proj_dir = os.path.join(tmp, 'p1')
             os.makedirs(proj_dir, exist_ok=True)
-            with open(os.path.join(proj_dir, 'sess1.jsonl'), 'w') as f:
+            with open(os.path.join(proj_dir, 'sess1.jsonl'), 'w', encoding='utf-8') as f:
                 # Dated model ID should match claude-opus-5-5 via prefix/substring lookup
                 f.write(json.dumps({
                     'timestamp': now, 'type': 'assistant',
@@ -368,6 +374,21 @@ class TestUsageScript(unittest.TestCase):
             self.assertIn('est. API cost $0.60', out)
             self.assertIn('WARNING: 1 calls on unpriced models counted as $0: claude-unknown-9-9 (1)', out)
 
+    def test_tokens_skips_what_is_not_a_model_call(self):
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        call = {'timestamp': now, 'type': 'assistant', 'message': {'id': 'm1', 'model': 'claude-opus-5-6', 'usage': {'input_tokens': 1000000}}}
+        error = {'timestamp': now, 'type': 'assistant', 'message': {'id': 'e1', 'model': '<synthetic>', 'usage': {'input_tokens': 0}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'projects', 'p1'))
+            for name, items in (('s1', [call, error, ['"usage"']]), ('fork', [call])):  # a fork repeats the same message
+                with open(os.path.join(tmp, 'projects', 'p1', name + '.jsonl'), 'w', encoding='utf-8') as f:
+                    f.writelines(json.dumps(item) + '\n' for item in items)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), mock.patch.dict(os.environ, CLAUDE_CONFIG_DIR=tmp):
+                usage.main(['--tokens'])
+        self.assertIn('est. API cost $4.00', buf.getvalue())
+        self.assertNotIn('unpriced', buf.getvalue())
+
     def test_invalid_tokens_arg_exits(self):
         with self.assertRaises(SystemExit):
             usage.main(['--tokens', '-5'])
@@ -375,11 +396,40 @@ class TestUsageScript(unittest.TestCase):
             usage.main(['--tokens', 'abc'])
 
 
-# Reads that only mention a blocked command, and the real thing next to a read.
+# What a reviewer may run: reads, tests, and work on a copy in the temp folder.
 ALLOWED = (
     'sed -n 1,20p claude/skills/model-routing/SKILL.md', 'rg ssh README.md', 'cd a && rg "ssh |scp " f 2>&1 | head -3',
     'rg -n "git push" README.md', 'grep -rn rm docs/', 'git log --grep ssh -- f', 'sed -n 1p f | grep -i foo',
-    'rg "\\"ssh h\\"" f', '(rg ssh f)',
+    'rg "\\"ssh h\\"" f', '(rg ssh f)', 'pytest tests/ 2>&1', 'git diff HEAD', 'python3 -m unittest >/dev/null 2>&1',
+    # text in quotes, heredocs and tests is not a redirection
+    'rg "=>" src/', 'rg -n "-> int" .', "grep -n '>=' f", "git log --format='%h %an <%ae>'", "awk '$3 > 100' f",
+    "jq 'select(.n > 5)' f", "python3 -c 'print(3 > 2)'", "python3 - <<'E'\ndef f() -> int:\n    return 1 > 0\nE",
+    '[[ $a > $b ]] && echo y', '(( a > 3 ))', 'echo $((a > b))', 'for ((i=5;i>0;i--)); do echo $i; done', 'cmd >&2',
+    'diff <(sort a) <(sort b)', "rg 'a|b>c' f | awk -F'>' '{print $2}'",
+    # git, package and service commands that only read
+    'git merge-base main HEAD', 'git diff $(git merge-base main HEAD)', 'git stash list', 'git apply --check p.diff',
+    'git branch -a', 'git branch --contains HEAD', 'git tag -l "v*"', 'git remote -v', 'git worktree list',
+    'git config --get user.name', 'git fetch origin pull/3/head', 'npm test', 'npm run update', 'uv run pytest',
+    'cargo test add', 'systemctl status nginx', 'sed -n 1,40p a.py; pytest --ignore=tests/slow',
+    "sed -n 1p f; find . -name '*.py' -print", 'sed -n 1p f && go test -timeout 30s ./...', './install --check',
+    'case $1 in rm) echo a;; ssh) echo b;; esac', 'a=(rm -rf x); echo ${#a[@]}', 'ls /dev/ttyUSB0', 'rtk git status',
+    # writes to the temp folder
+    'rg TODO src/ > /tmp/out.txt', 'rg x | tee /tmp/x', 'cp -r . /tmp/work', 'echo x > "${TMPDIR:-/tmp}/y"',
+    'S=/tmp/a/b\necho x > $S/out.txt', 'sed -i s/a/b/ /tmp/w/f', 'rm -f /tmp/w/x.log', 'git worktree add /tmp/w HEAD',
+    'S=$(mktemp -d); cp -r . $S/w && cd $S/w && rm -rf build && git checkout main && npm ci',
+    'cd /tmp/x && cat > t.py <<E\nx = 1 > 0\nE\npython3 t.py', 'python3 -m venv /tmp/v && /tmp/v/bin/pip install x',
+    'cp report.txt /tmp', 'cp -r src "$TMPDIR"', 'mv /tmp/x/a /tmp/', 'rsync -a src /tmp/', 'D=$(mktemp -d -p /tmp) && cp a $D/b && rm -r $D',
+    'for d in /tmp/a /tmp/b; do rm -rf $d; done', 'find /tmp/x -name "*.o" | grep foo | xargs rm', 'sed -i -e s/a/b/ -e s/c/d/ /tmp/f',
+    'cd /tmp/x || exit 1; rm -rf build', 'cd /tmp/x || { echo "no copy" >&2; exit 1; }\nrm -rf build', 'rm -rf /private/tmp/x',
+    '. /tmp/v/bin/activate && pip install x', 'npm ci --prefix /tmp/x', 'pip install -t /tmp/x foo', 'cd /tmp/x && npm install',
+    'D=$(mktemp -d) && git clone -q . $D && cd $D && git checkout -b try && git commit -am x && git stash',
+    'git worktree add /tmp/no-such-wt HEAD && cd /tmp/no-such-wt && git checkout HEAD~1 && git restore .',
+    'set -e\ncd /tmp/w\ngit init', 'T=$(mktemp -d 2>/dev/null || mktemp -d -t x); touch $T/a', 'uv pip install --python /tmp/v/bin/python x',
+    'git worktree add --detach /tmp/w', 'git worktree add /tmp/no-such-wt HEAD && cd /tmp/no-such-wt && git reset --hard',
+    'files=(/tmp/a /tmp/b); rm "${files[@]}"', 'gh pr merge --help', 'gh project item-list 1', 'glab ci trace',
+    'case $1 in ssh) echo a;; scp|sftp) echo b;; esac', 'git clean -nd', 'git reflog HEAD', 'git submodule foreach git status',
+    'gh pr view 3 -R o/r', 'gh pr diff 3', 'gh api repos/o/r/pulls', 'gh run list', "gh api graphql -f query='query { viewer { login } }'",
+    'find /tmp/w -name "*.pyc" -delete', 'find /tmp/w -name x -exec rm {} \\;', 'cd /tmp; rm -rf w/build',
 )
 BLOCKED = (
     'rg foo f; ssh h ls', 'rg foo f | ssh h tee x', 'rg foo f\nssh h ls', 'rg "$(ssh h ls)" f', 'cat <(ssh h cat f)',
@@ -391,7 +441,63 @@ BLOCKED = (
     'sed s/x/$(date +%s)/ -i f', "sed -Ee's/(a|b)/c/' -i f",
     'rg x f > out.py', 'rg -l x | xargs rm -f', 'git log | tee f', 'sed -i.bak s/a/b/ f', 'sed -n -Ei s/a/b/ f',
     'sed --in-place s/a/b/ f', "sed -e 's/a/b/;s/c/d/' -i f", 'perl -0777pi -e s/a/b/ f',
+    'sed -i s/a/b/ foo.py', 'rm -rf tmpdir', 'git commit -m x', 'echo hi > foo.py', 'pip install requests', 'systemctl restart foo',
+    'git -C . reset --hard', 'git -C /home/u/x checkout main', 'git -c a=b push', 'git restore .', 'git branch -D x', 'git branch new',
+    'git tag v1', 'git pull', 'git cherry-pick a', 'git stash', 'git stash pop', 'git apply p.diff', 'git worktree add ../w',
+    'find . -delete', "find . -name '*.py' -delete", 'find . -name x -exec rm {} \\;', '/bin/rm -rf build', '\\rm x', 'touch a',
+    'echo x 1> f', 'echo x &> f', 'echo x >| f', 'cat <<E > f\nx\nE', 'python3 gen.py > "out file.txt"', '(echo a) > f',
+    'npm ci', 'npm i x', 'apt-get -y install x', 'uv add x', 'uv pip install x', 'python3 -m pip install x', 'yarn',
+    'systemctl --user restart x', 'service nginx restart', 'cp a b', 'mv /tmp/a b', 'dd if=a of=b',
+    # wrappers, functions and unknown targets
+    'eval "rm -rf x"', 'sudo -u bob rm x', 'env A=b rm x', 'time -p rm x', 'if true; then rm x; fi', '{ rm x; }',
+    'f() { rm x; }; f', 'for f in *; do rm $f; done', 'ls | xargs -I{} rm {}', 'X=$(rm -rf y)', 'echo x > $OUT/y',
+    'rtk git commit -m x', 'uv run rm x', 'npm exec -- rm x',
+    'gh pr checkout 3', 'gh pr merge 3 --squash', 'gh pr review 3 --approve', 'gh -R o/r issue close 1', 'gh api -X DELETE repos/o/r',
+    'gh api repos/o/r/issues -f title=x', 'git tag -am x v1', 'git branch -rd origin/x', 'git fetch origin main:main',
+    'git submodule foreach git reset --hard', 'find /tmp/x . -name "*.pyc" -delete', 'find . -name "*.o" | xargs rm',
+    # what a temp copy still shares with the user
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && git commit -am fix && git push', 'git -C /tmp/x push', 'cd /tmp/x && npm publish',
+    'cd /tmp/x && git config --global user.name x', 'cd /tmp/x && pip install foo', 'cd /tmp && sudo apt-get install -y jq',
+    'cd /tmp/x && npm install -g foo', 'cd /tmp/x && cargo install foo', 'cd /tmp/x && uv tool install foo',
+    'git worktree add /tmp/no-such-wt HEAD && cd /tmp/no-such-wt && git branch -D main',
+    'git worktree add /tmp/review-wt', 'cd /tmp/x && npm ci --prefix /home/u/project', 'twine upload dist/*', 'npm unpublish x',
+    'cd /tmp/x && git --git-dir=/home/u/project/.git reset --hard', 'files=(/tmp/a src/b); rm "${files[@]}"',
+    'case "$(git pull)" in *up*) echo;; esac',
+    # a variable or a cd that no longer holds
+    'cd /tmp/no-such-dir-1 && source v/bin/activate; git reset --hard', 'cd /tmp/no-such-dir-1; set -e; rm -rf build',
+    'set -e; cd /tmp/no-such-dir-1 && ls; rm -rf build',
+    'f=/tmp/out.txt; pytest > $f; for f in src/*.py; do sed -i s/a/b/ "$f"; done', 'f=/tmp/a; read f; rm -rf $f', 'f=/tmp/a; unset f; rm -rf $f/x',
+    'cd /tmp/no-such-wt 2>/dev/null || git worktree add /tmp/no-such-wt HEAD; git checkout main', 'cd /tmp/no-such-dir-1; npm install',
+    'd=/tmp/a; d+=/../../home/x; rm -rf $d',
+    # a temp folder the command may not be in
+    'cd /tmp/no-such-dir-1; rm -rf build', 'cd /tmp/no-such-dir-1 && ls\nrm -rf build', 'rm -rf /tmp/*', 'rm -rf /tmp/../home/x',
+    '(cd /tmp && ls); echo y > f', 'pushd /tmp && popd && echo > f', 'cd /tmp && cd - && echo > f',
 )
+# Remote and device rules hold in every agent of this plugin.
+REMOTE_BLOCKED = (
+    'ssh user@robot ls', 'scp a.bin robot:/tmp/', 'cansend can0 123#DEADBEEF', 'cat /dev/ttyUSB0', 'rsync -av build/ host:/srv/app',
+    'CMD="ssh h"; $CMD ls', 'c=(ssh h); "${c[@]}" ls', 'tmux new -d "ssh h"', 'flock /tmp/l ssh h ls', 'PORT=/dev/ttyUSB0 ./run',
+    'p=/dev/ttyUSB0; cat $p', 'python3 t.py --port=/dev/ttyACM0', 'echo a > /dev/ttyUSB0', 'cat < /dev/ttyS0',
+    "python3 - <<E\nopen('/dev/ttyUSB0')\nE", 'cat <<E\n$(ssh h ls)\nE', '/usr/bin/ssh h', 'ssh.exe h', '`ssh h`', 'a && (b; ssh h)',
+    'screen /dev/ttyUSB0 115200', 'minicom -D /dev/serial/by-id/usb-1', 'cat /dev/tty.usbserial-10', 'cat /dev/cu.usbmodem1',
+    'case "$(ssh host uname)" in Linux) echo a;; esac', 'expect -c "spawn ssh host"', 'sudo --user x ssh host', 'while read l; do ssh $l; done < hosts', 'sh <<E\nssh h ls\nE', 'rtk proxy ssh h ls', 'uv run ssh h', 'direnv exec . ssh h',
+)
+REMOTE_ALLOWED = (
+    'pytest tests/', 'git commit -m "Fix ssh key parsing"', 'gh pr create --title a --body "use ssh > telnet; ssh h"',
+    'cd ssh && go build', 'cargo test ssh', 'command -v ssh', 'rsync -a dist/ public/ && curl http://localhost:3000',
+    "cat > doc.md <<'E'\nssh host\nscp a b:c\nE", "git commit -F - <<E\nssh h: it's fixed\nE", 'rm -rf build && npm install',
+    'cat docs/dev/serial.md', 'python3 scripts/ssh/run.py', "cat > t.py <<'E'\np='/dev/ttyUSB0'\nE", 'rg -n /dev/ttyUSB0 src/', 'npm run ssh',
+    'git commit -m "$(cat <<\'E\'\nFix ssh h ls; it\'s (ok\nE\n)"', 'sed -i "s#/dev/ttyUSB0#/dev/x#" f.py', 'uv run pytest tests/ssh',
+)
+
+
+def _shell_call(command, agent='model-routing:reviewer', tool='Bash', **fields):
+    return guard.evaluate({'tool_name': tool, 'agent_type': agent, 'agent_id': 'a1', 'cwd': '/home/u/project',
+                           'tool_input': {'command': command}, **fields})
+
+
+def _agent_call(agent, **tool_input):
+    return guard.evaluate({'tool_name': 'Agent', 'tool_input': {'subagent_type': agent, **tool_input}})
 
 
 class TestGuardHook(unittest.TestCase):
@@ -403,61 +509,48 @@ class TestGuardHook(unittest.TestCase):
         self.assertEqual(data['hookSpecificOutput']['hookEventName'], 'SessionStart')
         self.assertIn('model-routing', data['hookSpecificOutput']['additionalContext'])
 
-    def test_blocks_max_effort_on_agent(self):
-        self.assertEqual(guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'max'}})[0], 'deny')
-        self.assertEqual(guard.evaluate({'tool_name': 'Agent', 'tool_input': {'effort': 'xhigh'}}), (None, None))
+    def test_max_effort_asks_the_user(self):
+        self.assertEqual(_agent_call('model-routing:reviewer', effort='max')[0], 'ask')
+        self.assertEqual(_agent_call('model-routing:reviewer', effort='xhigh'), (None, None))
 
     def test_blocks_mode_mismatch_and_nudges_missing_check(self):
-        self.assertEqual(
-            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
-                'subagent_type': 'model-routing:architect', 'prompt': 'Goal: review\nMode: review (no edits)',
-            }})[0],
-            'deny',
-        )
-        self.assertEqual(
-            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
-                'subagent_type': 'model-routing:scout', 'prompt': 'Goal: edit file\nMode: implement',
-            }})[0],
-            'deny',
-        )
-        self.assertEqual(
-            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
-                'subagent_type': 'model-routing:implementer', 'prompt': 'Goal: fix bug in foo.py',
-            }})[0],
-            'context',
-        )
-        self.assertEqual(
-            guard.evaluate({'tool_name': 'Agent', 'tool_input': {
-                'subagent_type': 'model-routing:implementer', 'prompt': 'Goal: fix bug\nChecks: pytest tests/',
-            }}),
-            (None, None),
-        )
+        for agent, prompt, want in (
+            ('architect', 'Goal: review\nMode: review (no edits)', 'deny'),
+            ('scout', 'Goal: edit file\nMode: implement', 'deny'),
+            ('implementer', 'Goal: fix bug in foo.py', 'context'),
+            ('implementer', 'Goal: fix bug\nChecks: pytest tests/', None),
+        ):
+            self.assertEqual(_agent_call('model-routing:' + agent, prompt=prompt)[0], want, prompt)
 
-    def test_blocks_remote_and_device_in_subagent_only(self):
-        for cmd in ('ssh user@robot ls', 'scp a.bin robot:/tmp/', 'cansend can0 123#DEADBEEF',
-                    'cat /dev/ttyUSB0', 'rsync -av build/ host:/srv/app'):
-            self.assertEqual(
-                guard.evaluate({'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': cmd}})[0],
-                'deny', cmd,
-            )
-            # Main session (no agent_type / agent_id) is allowed
-            self.assertEqual(
-                guard.evaluate({'tool_name': 'Bash', 'tool_input': {'command': cmd}}),
-                (None, None), cmd,
-            )
-        # Normal local commands in subagent are allowed
-        self.assertEqual(guard.evaluate({
-            'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': 'pytest tests/'},
-        }), (None, None))
+    def test_leaves_other_agents_alone(self):
+        for agent in ('reviewer', 'architect', 'my-deployer', 'general-purpose', 'other-plugin:reviewer', '', None):
+            self.assertEqual(_agent_call(agent, prompt='Mode: review\nMode: implement', effort='max'), (None, None), agent)
+            for command in ('ssh prod uptime', 'echo x > notes.md', 'npm install'):
+                self.assertEqual(_shell_call(command, agent), (None, None), agent)
+        # The main session, also as `claude --agent model-routing:reviewer`, which sets agent_type but no agent_id
+        self.assertEqual(_shell_call('ssh h ls', agent_id=None), (None, None))
+
+    def test_off_switch(self):
+        with mock.patch.dict(os.environ, MODEL_ROUTING_GUARD='off'):
+            self.assertEqual(_shell_call('ssh h ls'), (None, None))
+            self.assertEqual(_agent_call('model-routing:reviewer', effort='max'), (None, None))
+
+    def test_remote_and_device_rules(self):
+        for agent in ('model-routing:implementer-hard', 'model-routing:vision', 'model-routing:reviewer'):
+            for cmd in REMOTE_BLOCKED:
+                self.assertEqual(_shell_call(cmd, agent)[0], 'deny', cmd)
+        for cmd in REMOTE_ALLOWED + ('sed -i s/a/b/ foo.py', 'git push', 'npm install'):
+            self.assertEqual(_shell_call(cmd, 'model-routing:implementer-hard'), (None, None), cmd)
 
     def test_guard_covers_every_shell_tool(self):
-        for tool in ('Bash', 'Monitor', 'mcp__terminal__run_in_terminal'):
-            call = {'tool_name': tool, 'tool_input': {'command': 'ssh user@robot ls'}}
-            self.assertEqual(guard.evaluate({**call, 'agent_type': 'vision'})[0], 'deny', tool)
-            self.assertEqual(guard.evaluate(call), (None, None), tool)
-        with open(os.path.join(CLAUDE_DIR, 'hooks', 'hooks.json')) as f:
-            matcher = json.load(f)['hooks']['PreToolUse'][0]['matcher']
-        self.assertEqual(set(matcher.split('|')), guard.SHELL_TOOLS | {'Agent'})
+        for tool in guard.SHELL_TOOLS:
+            self.assertEqual(_shell_call('ssh user@robot ls', 'model-routing:vision', tool)[0], 'deny', tool)
+        self.assertEqual(_shell_call('& C:\\Windows\\System32\\OpenSSH\\ssh.exe h', 'model-routing:vision', 'PowerShell')[0], 'deny')
+        with open(os.path.join(CLAUDE_DIR, 'hooks', 'hooks.json'), encoding='utf-8') as f:
+            hooks = json.load(f)['hooks']
+        self.assertEqual(set(hooks['PreToolUse'][0]['matcher'].split('|')), guard.SHELL_TOOLS | {'Agent'})
+        for event in hooks.values():  # without python3 every tool call must still go ahead
+            self.assertEqual([h['onFailure'] for m in event for h in m['hooks']], ['continue'])
 
     def test_readonly_agents_have_no_unguarded_shell(self):
         agents = os.path.join(CLAUDE_DIR, 'agents')
@@ -470,30 +563,62 @@ class TestGuardHook(unittest.TestCase):
         denied = {t.strip() for t in meta['disallowedTools'].split(',')}
         self.assertLessEqual(guard.SHELL_TOOLS | {'Edit', 'Write'}, denied)
 
-    def test_blocks_mutations_in_readonly_bash_agents(self):
-        for agent in ('reviewer', 'model-routing:reviewer-lite', 'model-routing:researcher'):
-            for cmd in ('sed -i s/a/b/ foo.py', 'rm -rf tmpdir', 'git commit -m x',
-                        'echo hi > foo.py', 'pip install requests', 'systemctl restart foo'):
-                self.assertEqual(
-                    guard.evaluate({'tool_name': 'Bash', 'agent_type': agent, 'tool_input': {'command': cmd}})[0],
-                    'deny', f'{agent}: {cmd}',
-                )
-            for ok_cmd in ('pytest tests/ 2>&1', 'git diff HEAD', 'python3 -m unittest >/dev/null 2>&1',
-                           'rg TODO src/ > /tmp/out.txt'):
-                self.assertEqual(
-                    guard.evaluate({'tool_name': 'Bash', 'agent_type': agent, 'tool_input': {'command': ok_cmd}}),
-                    (None, None), f'{agent}: {ok_cmd}',
-                )
+    def test_reviewers_read_but_do_not_change(self):
         for cmd in BLOCKED:
-            self.assertEqual(guard.evaluate({'tool_name': 'Bash', 'agent_type': 'reviewer', 'tool_input': {'command': cmd}})[0],
-                             'deny', cmd)
+            self.assertEqual(_shell_call(cmd)[0], 'deny', cmd)
         for cmd in ALLOWED:
-            self.assertEqual(guard.evaluate({'tool_name': 'Bash', 'agent_type': 'reviewer', 'tool_input': {'command': cmd}}),
-                             (None, None), cmd)
-        # Write-capable implementer can run mutating commands locally
-        self.assertEqual(guard.evaluate({
-            'tool_name': 'Bash', 'agent_type': 'implementer', 'tool_input': {'command': 'sed -i s/a/b/ foo.py'},
-        }), (None, None))
+            self.assertEqual(_shell_call(cmd), (None, None), cmd)
+
+    def test_project_inside_the_temp_folder_is_not_temp(self):
+        here = {'cwd': '/tmp/work/project', 'scratchpad_dir': '/tmp/work/project/.scratch'}
+        for cmd in ('rm -rf /tmp/work/project/src', 'rm -rf /tmp/work', 'echo x > /tmp/work/project/a'):
+            self.assertEqual(_shell_call(cmd, **here)[0], 'deny', cmd)
+        self.assertEqual(_shell_call('rm -rf /tmp/work/project', cwd='/private/tmp/work/project')[0], 'deny')     # macOS
+        for cmd in ('echo x > /tmp/other', 'echo x > /tmp/work/project/.scratch/a'):
+            self.assertEqual(_shell_call(cmd, **here), (None, None), cmd)
+
+    @unittest.skipUnless(shutil.which('git') and os.path.isdir('/tmp'), 'needs git')
+    def test_worktrees_and_their_copies_keep_the_project_state(self):
+        with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+            def git(*args):
+                subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], check=True, capture_output=True)
+            repo, tree, copy = (os.path.join(tmp, name) for name in ('repo', 'tree', 'copy'))
+            git('init', '-q', repo)
+            git('-C', repo, 'commit', '-q', '--allow-empty', '-m', 'x')
+            git('-C', repo, 'worktree', 'add', '--detach', tree)
+            os.mkdir(os.path.join(tree, 'sub'))
+            shutil.copytree(tree, copy)
+            here = {'cwd': repo}
+            for cmd in ('branch -D main', 'stash drop', 'commit -m x', 'checkout -b new', 'reset --hard HEAD~1'):
+                self.assertEqual(_shell_call(f'cd {tree}/sub && git {cmd}', **here)[0], 'deny', cmd)
+                self.assertEqual(_shell_call(f'git -C {tree} {cmd}', **here)[0], 'deny', cmd)
+            self.assertEqual(_shell_call(f'cd {tree} && git checkout HEAD~1 && git restore . && git reset --hard', **here), (None, None))
+            # A copied worktree still points at the original's HEAD and index
+            for cmd in ('git checkout main', 'git add -A', 'git reset --hard'):
+                self.assertEqual(_shell_call(f'cd {copy} && {cmd}', **here)[0], 'deny', cmd)
+                self.assertEqual(_shell_call(f'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && {cmd}', cwd=tree)[0], 'deny', cmd)
+            self.assertIn('git clone -q . "$D"', _shell_call('git stash', cwd=tree)[1])
+            self.assertEqual(_shell_call('D=$(mktemp -d) && git clone -q . "$D" && cd "$D" && git reset --hard HEAD~1', cwd=tree), (None, None))
+
+    def test_any_input_is_answered(self):
+        pieces = ('ssh h', 'rm x', '"', "'", '`', '$(', '(', ')', '((', '))', '${', '}', '<<E', '\nE\n', '\n', ';', '|', '&&',
+                  '>', '<(', '[[', ']]', '#', '\\', '$', 'a=', 'case x in', ' ', '한')
+        rng = random.Random(1)
+        for _ in range(3000):
+            _shell_call(''.join(rng.choice(pieces) for _ in range(rng.randint(1, 25))))
+        for piece in ('$(', '"$(', '(', '`', "'"):
+            _shell_call(piece * 3001)
+        started = time.perf_counter()
+        _shell_call('x' * 1000000)
+        _shell_call('parallel echo ::: ' + 'name ' * 5000)
+        self.assertLess(time.perf_counter() - started, 5)   # about 0.1 s; it was 27 s
+
+    def test_reads_utf8_whatever_the_locale(self):
+        call = {'tool_name': 'Bash', 'agent_type': 'model-routing:reviewer', 'agent_id': 'a', 'tool_input': {'command': 'echo "한글 “x”" > f'}}
+        run = subprocess.run([sys.executable, '-I', os.path.join(CLAUDE_DIR, 'hooks', 'guard.py')], capture_output=True,
+                             input=json.dumps(call, ensure_ascii=False).encode('utf-8'), env={**os.environ, 'PYTHONIOENCODING': 'ascii', 'LC_ALL': 'C'})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)['hookSpecificOutput']['permissionDecision'], 'deny')
 
 
 if __name__ == '__main__':

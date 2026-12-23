@@ -1,0 +1,45 @@
+# Changelog
+
+Both plugins share one version number.
+
+## 0.6.0
+
+Upgrading: Claude Code v2.1.295 or later is now needed. On Codex, run `sh codex/install.sh` again and follow what it prints.
+
+### Changed
+
+- The guard only checks this plugin's agents (`model-routing:*`). Before, it also blocked your own agents, built-in agents and other
+  plugins' agents when their names or commands matched.
+- `MODEL_ROUTING_GUARD=off` turns the guard off.
+- `effort: "max"` asks you instead of being refused, so you can use it by name as documented.
+- Reviewers may write to the temp folder and work on a copy there, including `git`, `npm` and `rm` inside that copy. `git push`, publishing
+  and global installs stay blocked there, and so do branch, tag, stash and commit changes in a worktree or in a plain
+  copy of one, which would reach your repository.
+- `codex/install.sh --force` keeps the file it replaces as `<file>.bak-<time>`.
+
+### Fixed
+
+- Guard: text that only looks like a command or a redirection no longer blocks it (`rg "=>"`, `git merge-base`, `awk '$3 > 100'`,
+  heredocs, commit messages that mention ssh).
+- Guard: forms that used to get through are now caught (`git -C . reset --hard`, `git restore`, `find -delete`, `/bin/rm`, `npm ci`,
+  `echo x &> f`, `uv run ssh host`, `screen /dev/ttyUSB0`), and so are changes to a pull request with `gh` in reviewers.
+- Guard: `claude --agent NAME` sessions are no longer treated as subagents; non-ASCII input no longer depends on the locale; a missing
+  `python3` never blocks a tool call; the PowerShell tool is covered by the remote and device rules.
+- `codex/install.sh` no longer tells you to delete your own roles, never prints a second `[agents]` table, stops on unknown options, and
+  fails when a copy fails.
+- Codex `usage.py`: names models without a price instead of counting them as $0 silently, reads compressed rollout files, rejects bad
+  dates and options, and computes shares per section when a cutoff is given.
+- Claude `usage.py`: respects `CLAUDE_CONFIG_DIR`, skips Claude Code's own error messages, and counts forked sessions once.
+- `refresh.py` says when it is offline instead of blaming the page format.
+
+## 0.5.6
+
+- `refresh.py` stops on unknown options, so a mistyped `--dry-run` never writes.
+
+## 0.5.5
+
+- Rules say how much to check; visual output is reviewed by a fresh agent for up to two rounds.
+
+## 0.5.4
+
+- Safer refresh and guard; the Codex edition moved to GPT-6.3 Astra.

@@ -177,18 +177,62 @@ Claude Code:
 /plugin install model-routing@model-routing
 ```
 
-Agents are named `model-routing:<agent>`, e.g. `model-routing:scout`. Needs Claude Code v2.1.293 or later. A few things the plugin
-can't set for you:
+Then start a new session and work as usual; Claude picks the agent. Agents are named `model-routing:<agent>`, e.g.
+`model-routing:scout`, so you can also ask for one:
+
+```
+Where is the retry limit set?                          -> scout, or main itself for a single lookup
+Add a coupon field to checkout, tests are in tests/    -> implementer, then reviewer-lite
+Review deploy.sh before I run it                       -> reviewer at xhigh (production path)
+Use model-routing:reviewer on the last commit          -> the agent you named
+```
+
+Requirements:
+
+- Claude Code v2.1.295 or later.
+- Python 3.9 or later as `python3` on the PATH, for the two hooks and the scripts. Without it the session reminder and the guard are
+  off; the agents and the skill still work.
+- Linux or macOS. It is developed on Linux and has not been tried on Windows.
+
+A few things the plugin can't set for you:
 
 - Built-in `general-purpose` and `Plan` inherit your main model. Make them cheaper in `~/.claude/settings.json`:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
-- The plugin doesn't install `claude/extras/Explore.md` or `claude/scripts/` (`usage.py`, `refresh.py`); they live in the repo, so
-  clone it: `git clone https://github.com/lsy041015/model-routing`
+- `usage.py` and `refresh.py` come with the plugin, but in a cache folder whose path changes with every version. To run them
+  yourself, or to edit `extras/Explore.md`, clone the repo: `git clone https://github.com/lsy041015/model-routing`
 - To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
 - No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
   `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.` The Fable
   step only comes after Opus xhigh has failed, so the chain ends there instead.
 - The plugin's `SessionStart` hook automatically injects a routing reminder at session start; optionally add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md` to reinforce it.
+
+Update, then start a new session:
+
+```
+claude plugin marketplace update model-routing
+claude plugin update model-routing@model-routing
+```
+
+Uninstall, then remove the lines you added to `~/.claude/CLAUDE.md` and `settings.json` (and `~/.claude/agents/Explore.md` if you copied it):
+
+```
+claude plugin uninstall model-routing@model-routing
+claude plugin marketplace remove model-routing
+```
+
+### The guard
+
+A `PreToolUse` hook checks what this plugin's own agents (`model-routing:*`) are about to run. It never touches the main session,
+built-in agents, your own agents or other plugins' agents.
+
+| Who | What it stops |
+|---|---|
+| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, CAN tools, serial / SPI / I2C device files |
+| `reviewer`, `reviewer-lite`, `researcher` | the usual commands that change files, git state, a pull request (`gh`), installed packages or services. Reads, tests, and work on a copy in the temp folder go through; `git push` and publishing do not, even from there |
+| calls to this plugin's agents | a review sent to an agent that can edit, or an edit sent to a read-only one. `effort: "max"` asks you first (in `claude -p`, where nobody can answer, it is refused) |
+
+To turn it off, add `{ "env": { "MODEL_ROUTING_GUARD": "off" } }` to `~/.claude/settings.json`. The agents' own instructions still
+tell them not to do these things.
 
 Codex CLI:
 
@@ -201,20 +245,23 @@ codex plugin add model-routing@model-routing
 ```
 
 The `scripts/usage.py`, `scripts/refresh.py` and `routing/gpt_rows.json` paths the skill mentions live under `codex/` in the clone.
-A Codex plugin can't register subagents, so `install.sh` in the clone copies `codex/agents/*.toml` into `$CODEX_HOME/agents` (existing files
-are kept unless `--force`; role files from an older version have different models, so reinstall them with `--force`) and prints the
-`[agents]` block for `config.toml`; it never edits `config.toml`. `gpt-6.3-astra` needs Codex CLI 0.177.0
+A Codex plugin can't register subagents, so `install.sh` in the clone copies `codex/agents/*.toml` into `$CODEX_HOME/agents` and prints
+the tables to add to `config.toml`; it never edits `config.toml`. Role files that differ from this version are kept unless you pass
+`--force`, which replaces them and leaves your old file next to it as `<file>.bak-<time>`. `gpt-6.3-astra` needs Codex CLI 0.177.0
 or later; if `/model` does not list it yet, set `model` back to `gpt-6.2-astra` in the `astra-hard`, `reviewer-critical` and
 `architect` role files. Recommended main session: `gpt-6.2-sol` at medium. Rules always
 on: add `Before spawning a subagent, follow the model-routing skill.` to `~/.codex/AGENTS.md`.
 
 Upgrading from an older version:
 
-1. `git pull` in the clone.
-2. `sh codex/install.sh --force`
-3. Replace the old `[agents]` block in `config.toml` (the `[agents]` table and every `[agents.<name>]` table) with the printed
-   block; the script also lists role names your config is missing.
-4. Remove the stale role files it lists (e.g. `implementer-xhigh.toml`) with the suggested `rm` line; the script deletes nothing.
+1. `git pull` in the clone, then `codex plugin marketplace upgrade` and `codex plugin add model-routing@model-routing`.
+2. `sh codex/install.sh --force`. If you had changed a role file (say, its `model`), copy your change back from the `.bak-` file.
+3. Edit `config.toml` as the script says: it names the tables to add, replace or remove and prints the new ones. Your own
+   `[agents.<name>]` roles stay as they are.
+4. If it lists a role file that is no longer used (e.g. `implementer-xhigh.toml`), delete it; the script deletes nothing.
+
+To uninstall: `codex plugin remove model-routing@model-routing`, `codex plugin marketplace remove model-routing`, then delete the 12
+role files listed under [Codex CLI](#codex-cli) from `~/.codex/agents` and their `[agents.<name>]` tables from `config.toml`.
 
 ### Turning on the Hardware profile
 
@@ -246,8 +293,9 @@ python3 -I <plugin>/scripts/refresh.py --pick            # recompute each tier's
 
 With `CUTOFF`, counts are split into before and after (say, a rule change). Claude counts output tokens; Codex counts the input +
 output total Codex records. `--tokens` shows, per agent: calls, input-side tokens and their share, average context per call, calls
-over 200K, output, and estimated API cost. It warns when one session holds over half the tokens or when the Standard agent
-(`implementer`) never ran.
+over 200K, output, and estimated API cost. It warns when one session holds over half the tokens, when the Standard agent
+(`implementer`) never ran, or when a model has no stored price. Codex compresses older rollout files; `--tokens` reads those only with
+the `zstd` command installed, and says so when it skips them.
 
 ## Rough edges
 
@@ -260,8 +308,11 @@ over 200K, output, and estimated API cost. It warns when one session holds over 
   0.1x of list price. It is not what a subscription plan bills.
 - `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
   by id are covered only by its instructions.
-- `claude/hooks/guard.py` provides `SessionStart` auto-activation and `PreToolUse` guards (`effort: "max"`, mode/role mismatches, file/git-mutating shell commands in `reviewer`/`researcher`, and subagent `ssh`/`scp`/`cansend`/device-node commands), but it is pattern-based; device web/API calls or indirect scripts still rely on agent instructions.
-- AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found". It also stops, says why and
+- The guard knows the usual commands, not everything that can change a project. Scripts, `python3 -c`, formatters (`black .`,
+  `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker` and `pkill` get through, and so does a call to a device's web or API endpoint; only
+  the agents' instructions cover those. It catches mistakes; it is not a sandbox.
+- AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found"; offline it says it could not
+  read any page. It also stops, says why and
   leaves the file as it is when a stored value would become empty, the scoring version changed or a tier would get another pick. Pass `--force` to accept that
   after checking, and set the floors in `tiers` again if the scoring version changed.
 
