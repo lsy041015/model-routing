@@ -12,7 +12,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Bash",
+        "matcher": "Agent|Bash|Monitor|mcp__terminal__run_in_terminal",
         "hooks": [
           {
             "type": "command",

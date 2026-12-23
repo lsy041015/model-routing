@@ -240,6 +240,24 @@ class TestGuardHook(unittest.TestCase):
             'tool_name': 'Bash', 'agent_type': 'implementer-hard', 'tool_input': {'command': 'pytest tests/'},
         }), (None, None))
 
+    def test_guard_covers_every_shell_tool(self):
+        for tool in ('Bash', 'Monitor', 'mcp__terminal__run_in_terminal'):
+            call = {'tool_name': tool, 'tool_input': {'command': 'ssh user@robot ls'}}
+            self.assertEqual(guard.evaluate({**call, 'agent_type': 'vision'})[0], 'deny', tool)
+            self.assertEqual(guard.evaluate(call), (None, None), tool)
+        with open(os.path.join(CLAUDE_DIR, 'hooks', 'hooks.json')) as f:
+            matcher = json.load(f)['hooks']['PreToolUse'][0]['matcher']
+        self.assertEqual(set(matcher.split('|')), guard.SHELL_TOOLS | {'Agent'})
+
+    def test_readonly_agents_have_no_unguarded_shell(self):
+        agents = os.path.join(CLAUDE_DIR, 'agents')
+        for name in ('reviewer', 'reviewer-lite'):
+            meta, _ = _parse_frontmatter(os.path.join(agents, f'{name}.md'))
+            self.assertEqual(meta.get('tools'), 'Read, Grep, Glob, Bash', name)
+        meta, _ = _parse_frontmatter(os.path.join(agents, 'extractor.md'))
+        denied = {t.strip() for t in meta['disallowedTools'].split(',')}
+        self.assertLessEqual(guard.SHELL_TOOLS | {'Edit', 'Write'}, denied)
+
     def test_blocks_mutations_in_readonly_bash_agents(self):
         for agent in ('reviewer', 'model-routing:reviewer-lite', 'model-routing:researcher'):
             for cmd in ('sed -i s/a/b/ foo.py', 'rm -rf tmpdir', 'git commit -m x',

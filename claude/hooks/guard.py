@@ -8,7 +8,7 @@
    - Blocks Mode: review on write-capable agents (architect, critical, implementer*).
    - Blocks Mode: implement on read-only agents (scout, classifier, reader, reviewer*, researcher, extractor, Explore).
    - Nudges via additionalContext when a write-agent brief omits a runnable check.
-3. PreToolUse(Bash) in subagents (agent_type or agent_id present; main session untouched):
+3. PreToolUse(SHELL_TOOLS) in subagents (agent_type or agent_id present; main session untouched):
    - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes.
    - In read-only Bash-capable agents (reviewer, reviewer-lite, researcher), also blocks
      file-mutating, git-mutating, package-install, and service-control shell commands.
@@ -25,6 +25,8 @@ SESSION_REMINDER = (
 WRITE_AGENTS = {'implementer', 'implementer-hard', 'architect', 'critical'}
 READONLY_AGENTS = {'scout', 'classifier', 'reader', 'extractor', 'reviewer-lite', 'reviewer', 'researcher', 'Explore'}
 READONLY_BASH_AGENTS = {'reviewer', 'reviewer-lite', 'researcher'}
+# Every tool that takes a shell `command`; keep the PreToolUse matcher in hooks.json in step.
+SHELL_TOOLS = {'Bash', 'Monitor', 'mcp__terminal__run_in_terminal'}
 
 REMOTE_OR_DEVICE_PATTERNS = (
     (re.compile(r'(?:^|[;&|]\s*|\$\(|\s)(?:ssh|scp|sftp)\s+'), 'remote shell/transfer (ssh/scp/sftp)'),
@@ -90,7 +92,7 @@ def evaluate(payload):
                 )
         return None, None
 
-    if tool == 'Bash':
+    if tool in SHELL_TOOLS:
         is_subagent = bool(payload.get('agent_type') or payload.get('agent_id'))
         if not is_subagent:
             return None, None
