@@ -37,7 +37,9 @@ Difficulty, hardest signal wins:
 | Review, bug hunt or audit, no edits | main session sol/medium | `reviewer-lite` terra/high | `reviewer` sol/medium | `reviewer-high` sol/high | `reviewer-critical` astra/high (read-only) |
 | Visual output: UI design, 3D modeling, CAD drawings | main session (style tweak, 1-2 files) | `implementer-hard` sol/medium | `implementer-hard` sol/medium | `implementer-high` sol/high | fabrication CAD: Hardware profile |
 
-Visual output: benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight. Hard at minimum on the Hard-tier role, never terra. The worker renders the result (screenshot, render, exported drawing), looks at the image and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
+Visual output: benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight. Hard at minimum on the Hard-tier role, never terra. The worker renders the result (screenshot, render, exported drawing), looks at the image, fixes what looks worst and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
+- Output people will see: the first finished version is a draft. A fresh `reviewer` that did not make it critiques the image like a picky expert, then the worker takes one more pass. Two rounds at most. The report ends with what is still weak and what could not be checked.
+- Brief with the original drawing, photo or screenshot, not a description of it, and ask what does not match between sources. When a drawing changes, whatever is not marked stays as it was, and the result goes to a new folder.
 
 Models: terra = `gpt-6.1-terra`, sol = `gpt-6.2-sol`, astra = `gpt-6.3-astra` (Codex CLI 0.177.0 or later). Why (AA Intelligence Index v5.1 / Terminal-Bench 4.1 / cost per task):
 - terra low: $0.08, 98 s, hallucination 0.42. Cheapest usable lookup; `gpt-6-luna` low and medium are cheaper but score 0-0.03 on Terminal-Bench with hallucination 0.85.
@@ -50,7 +52,8 @@ Models: terra = `gpt-6.1-terra`, sol = `gpt-6.2-sol`, astra = `gpt-6.3-astra` (C
 
 Delegating a code change:
 - Before: settle goal, success criteria, non-goals, allowed files, and runnable check commands; put all in the brief. No runnable check, no delegation.
-- After: read `git status` and the whole diff yourself; any file outside the allowed list is a finding. Run the checks yourself and compare against the criteria, not the worker's report.
+- After: read `git status` and the whole diff yourself; any file outside the allowed list is a finding. Run the full checks yourself, once, and compare against the criteria, not the worker's report.
+- How much to check: workers run the checks for their change and repeat a passing one only after a further edit; reviewers run only what reproduces a finding. No benchmarks or old/new comparisons unless the task is about them. Critical and Hardware work, migrations and hard-to-reproduce bugs: as much as needed.
 - Escalate one step at a time (roles carry a fixed effort, so each step is a role change), each step after one fix round to the same worker (make sure it can run the check); "failed twice" = two fix rounds still missing the criteria:
   - Implementation, Standard / Hard / Architecture: `implementer` (terra high) -> `implementer-hard` (sol medium) -> `implementer-high` (sol high; also the Architecture first pick) -> `astra-hard` (astra high) -> after `astra-hard` failed twice: `architect` (astra xhigh) -> stop and report to the user.
   - Implementation, Critical / Hardware: `astra-hard` -> after two failures: `architect` (astra xhigh) -> stop and report to the user.

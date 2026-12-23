@@ -68,13 +68,18 @@ Visual output stays on the Hard-tier model.
 Benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight.
 
 - Hard at minimum, on the Hard-tier model; never the Lookup, Read or Standard models.
-- The worker renders the result (screenshot, render, exported drawing), looks at the image, and reports the file path. Main opens the image itself.
+- The worker renders the result (screenshot, render, exported drawing), looks at the image, fixes what looks worst, and reports the file path. Main opens the image itself.
+- For output people will see, the first finished version is a draft: a fresh agent that did not make it critiques it like a picky expert, then the worker takes one more pass. Two rounds at most.
+- The report ends with what is still weak and what could not be checked.
+- Give the worker the original drawing, photo or screenshot, not a description of it, and ask what does not match between sources.
+- When a drawing changes, whatever is not marked stays as it was; the result goes to a new folder so old and new can be compared.
 - CAD that goes to fabrication (machined or printed dimensions, mounting interfaces) belongs to the Hardware profile and is verified with a dimension table in numbers, not by eye.
 
 ## Delegating a code change
 
 - **Before**: settle goal, success criteria, non-goals, allowed files, and runnable check commands; put all of them in the brief. No runnable check, no delegation.
-- **After**: read `git status` and the whole diff yourself; a file outside the allowed list is a finding. Run the checks yourself and judge against the criteria, not the worker's report.
+- **After**: read `git status` and the whole diff yourself; a file outside the allowed list is a finding. Run the full checks yourself, once, and judge against the criteria, not the worker's report.
+- **How much to check**: the worker runs the checks for its change and repeats a passing one only after a further edit; a reviewer runs only what reproduces a finding. No benchmarks or old/new comparisons unless the task is about them. Critical and Hardware work, migrations and hard-to-reproduce bugs: as much as needed.
 - **Escalate one step at a time**: one fix round to the same worker first (make
   sure it can run the check), then the next step of the task's chain. "Failed
   twice" means two fix rounds that still miss the criteria. At the end of every

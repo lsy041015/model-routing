@@ -92,12 +92,15 @@ What it does:
 - **Pick the model for the task** — lookups go to the cheapest model, scoped changes to the middle one, unknown causes and
   production paths to the strong one. Easy 1-2 file changes are not delegated; the main session just does them.
 - **Delegation checklist** — before handing work off: goal, success criteria, non-goals, allowed files and a check command to run.
-  Afterwards: read the diff and run the checks yourself. No check command, no delegation.
+  Afterwards: read the diff and run the full checks yourself, once. Reviewers run only what reproduces a finding, and a passing check
+  is repeated only after another edit; Critical and Hardware work, migrations and hard-to-reproduce bugs get as many checks as they
+  need. No check command, no delegation.
 - **Step-by-step escalation** — a failed worker gets one fix round, then one effort level up, then the task moves up one tier, and the
   most expensive model only comes in after two failures; if that fails too, stop and report. `max` only when the user asks for it by name.
 - **Visual output** — UI design, 3D modeling and CAD drawings are Hard at minimum, on the Hard-tier model, never the cheap ones. The
   worker renders the result, looks at the image and reports its path; the main session opens the image itself. CAD that goes to
-  fabrication moves to the Hardware profile and is checked with a dimension table in numbers.
+  fabrication moves to the Hardware profile and is checked with a dimension table in numbers. Output people will see gets a critique
+  from a fresh agent and one more pass, two rounds at most, and the report says what is still weak.
 - **Benchmark refresh** — `scripts/refresh.py` re-pulls Intelligence Index, Terminal-Bench, hallucination rate, and cost and time per
   task from [Artificial Analysis](https://artificialanalysis.ai).
 - **Real usage** — `scripts/usage.py` reads this machine's logs and shows which model and effort your subagents actually ran on, and
