@@ -266,6 +266,31 @@ class TestRefresh(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 aa.tiers_from_db({'tiers': {'hard': {'floor': floor}}})
 
+    def test_unknown_option_stops_before_fetching(self):
+        # The dead proxy keeps a broken check from fetching and overwriting the repo's data files.
+        env = {**os.environ, 'https_proxy': 'http://127.0.0.1:1', 'no_proxy': ''}
+        for plugin, data in ((CLAUDE_DIR, 'routing.json'), (CODEX_DIR, 'gpt_rows.json')):
+            def run(*args):
+                r = subprocess.run([sys.executable, '-I', os.path.join(plugin, 'scripts', 'refresh.py'), *args],
+                                   env=env, capture_output=True, text=True, timeout=60)
+                return r.returncode, r.stdout, r.stderr
+            path = os.path.join(plugin, 'routing', data)
+            with open(path) as f:
+                before = f.read()
+            for args in (['--dryrun'], ['dry-run'], ['--dry-run', '--forse'], ['--pick', '--track=claude-a'],
+                         ['--track', 'claude-a', 'claude-b']):
+                code, _, err = run(*args)
+                self.assertEqual(code, 1, args)
+                self.assertTrue(err.startswith('unknown option: '), (args, err))
+            for args in (['--help'], ['-h'], ['--dry-run', '--help']):
+                code, out, _ = run(*args)
+                self.assertEqual((code, 'Usage: ' in out), (0, True), args)
+            self.assertEqual(run('--pick')[0], 0)
+            known = ['--dry-run', '--force'] + (['--track', 'claude-a'] if plugin == CLAUDE_DIR else [])
+            self.assertNotIn('unknown option', run(*known)[2])
+            with open(path) as f:
+                self.assertEqual(f.read(), before)
+
 
 class TestUsageScript(unittest.TestCase):
     def _write_subagent(self, root, proj, sid, aid, agent_type, lines):

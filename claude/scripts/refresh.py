@@ -32,6 +32,8 @@ def resolve_track(argv, db_path):
 
 
 if __name__ == '__main__':
+    track_value = sys.argv[sys.argv.index('--track') + 1:][:1] if '--track' in sys.argv else []
+    aa.check_args(sys.argv[1:], ['--dry-run', '--force', '--pick', '--track', *track_value], __doc__)
     if '--pick' in sys.argv:
         aa.print_picks(DB)
     else:
