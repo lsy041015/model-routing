@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 388" width="880" height="388" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">Hardware 프로필</title>
+<desc id="b">장비로 가는 값이 바뀜: 명령값, 리밋, 정지·안전 경로, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스 (CAN 등), 제작용 CAD 치수; 구현: Critical 등급 모델, 시뮬레이션과, 오프라인 테스트만; 다른 에이전트가 리뷰: 리밋과 포화, 비상 정지, 타임아웃, 링크 끊김, 단위와 좌표계, 모든 실패는 정지로; 실제 장비 시험: 사람이 승인하고, 직접 돌림</desc>
+<rect x="0.5" y="0.5" width="879" height="387" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">Hardware 프로필</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">로봇, 장비, 펌웨어 코드를 다룰 때 한 줄로 켜요. 기본은 꺼져 있어요.</text>
+<rect x="28" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#4a392e"/><text x="42" y="150" font-size="14" fill="#f7efe9" font-weight="700">장비로 가는 값이 바뀜</text>
+<text x="42" y="178" font-size="13" fill="#f7efe9">명령값, 리밋</text>
+<text x="42" y="199" font-size="13" fill="#f7efe9">정지·안전 경로</text>
+<text x="42" y="220" font-size="13" fill="#f7efe9">펌웨어, 제어 주기</text>
+<text x="42" y="241" font-size="13" fill="#f7efe9">캘리브레이션</text>
+<text x="42" y="262" font-size="13" fill="#f7efe9">장비 버스 (CAN 등)</text>
+<text x="42" y="283" font-size="13" fill="#f7efe9">제작용 CAD 치수</text>
+<path d="M221 224L237 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="237,224 230.0,220.2 230.0,227.8" fill="#8d7d72"/>
+<rect x="240" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#ff9a5c"/><text x="254" y="150" font-size="14" fill="#f7efe9" font-weight="700">구현</text>
+<text x="254" y="178" font-size="13" fill="#f7efe9">Critical 등급 모델</text>
+<text x="254" y="199" font-size="13" fill="#f7efe9">시뮬레이션과</text>
+<text x="254" y="220" font-size="13" fill="#f7efe9">오프라인 테스트만</text>
+<text x="254" y="312" font-size="12" fill="#c2b2a6">Opus high · Astra high</text>
+<path d="M433 224L449 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="449,224 442.0,220.2 442.0,227.8" fill="#8d7d72"/>
+<rect x="452" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#ff9a5c"/><text x="466" y="150" font-size="14" fill="#f7efe9" font-weight="700">다른 에이전트가 리뷰</text>
+<text x="466" y="178" font-size="13" fill="#f7efe9">리밋과 포화</text>
+<text x="466" y="199" font-size="13" fill="#f7efe9">비상 정지</text>
+<text x="466" y="220" font-size="13" fill="#f7efe9">타임아웃, 링크 끊김</text>
+<text x="466" y="241" font-size="13" fill="#f7efe9">단위와 좌표계</text>
+<text x="466" y="262" font-size="13" fill="#f7efe9">모든 실패는 정지로</text>
+<text x="466" y="312" font-size="12" fill="#c2b2a6">Opus xhigh · Astra high</text>
+<path d="M645 224L689 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="689,224 682.0,220.2 682.0,227.8" fill="#8d7d72"/>
+<rect x="692" y="122" width="160" height="204" rx="10" fill="#241a14" stroke="#4cc38a"/><text x="706" y="150" font-size="14" fill="#f7efe9" font-weight="700">실제 장비 시험</text>
+<text x="706" y="178" font-size="13" fill="#f7efe9">사람이 승인하고</text>
+<text x="706" y="199" font-size="13" fill="#f7efe9">직접 돌림</text>
+<path d="M667 96V340" fill="none" stroke="#f0716c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<text x="655" y="108" font-size="13" fill="#f0716c" font-weight="700" text-anchor="end">에이전트는 여기까지</text><text x="692" y="108" font-size="13" fill="#4cc38a" font-weight="700">여기부터 사람</text>
+<text x="28" y="364" font-size="13" fill="#c2b2a6">프로필을 꺼도 에이전트는 실제 장비에 명령을 보내지 않고, 장비로 가는 값을 바꾸면 최소 Hard예요.</text>
+</svg>

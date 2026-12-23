@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 388" width="880" height="388" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">The Hardware profile</title>
+<desc id="b">Device values change: Command values, limits, Stop and safety paths, Firmware, loop timing, Calibration, Device buses (CAN, ...), Fabrication CAD sizes; Implement: Starts on the, Critical pick, Simulation and, offline tests only; Separate review: Limits, saturation, Emergency stop, Timeouts, lost links, Units and frames, Every failure stops; Real-device test: Approved and run, by a person</desc>
+<rect x="0.5" y="0.5" width="879" height="387" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">The Hardware profile</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">One line turns it on for robot, machine and firmware code. Off by default.</text>
+<rect x="28" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#4a392e"/><text x="42" y="150" font-size="14" fill="#f7efe9" font-weight="700">Device values change</text>
+<text x="42" y="178" font-size="13" fill="#f7efe9">Command values, limits</text>
+<text x="42" y="199" font-size="13" fill="#f7efe9">Stop and safety paths</text>
+<text x="42" y="220" font-size="13" fill="#f7efe9">Firmware, loop timing</text>
+<text x="42" y="241" font-size="13" fill="#f7efe9">Calibration</text>
+<text x="42" y="262" font-size="13" fill="#f7efe9">Device buses (CAN, ...)</text>
+<text x="42" y="283" font-size="13" fill="#f7efe9">Fabrication CAD sizes</text>
+<path d="M221 224L237 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="237,224 230.0,220.2 230.0,227.8" fill="#8d7d72"/>
+<rect x="240" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#ff9a5c"/><text x="254" y="150" font-size="14" fill="#f7efe9" font-weight="700">Implement</text>
+<text x="254" y="178" font-size="13" fill="#f7efe9">Starts on the</text>
+<text x="254" y="199" font-size="13" fill="#f7efe9">Critical pick</text>
+<text x="254" y="220" font-size="13" fill="#f7efe9">Simulation and</text>
+<text x="254" y="241" font-size="13" fill="#f7efe9">offline tests only</text>
+<text x="254" y="312" font-size="12" fill="#c2b2a6">Opus high · Astra high</text>
+<path d="M433 224L449 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="449,224 442.0,220.2 442.0,227.8" fill="#8d7d72"/>
+<rect x="452" y="122" width="190" height="204" rx="10" fill="#241a14" stroke="#ff9a5c"/><text x="466" y="150" font-size="14" fill="#f7efe9" font-weight="700">Separate review</text>
+<text x="466" y="178" font-size="13" fill="#f7efe9">Limits, saturation</text>
+<text x="466" y="199" font-size="13" fill="#f7efe9">Emergency stop</text>
+<text x="466" y="220" font-size="13" fill="#f7efe9">Timeouts, lost links</text>
+<text x="466" y="241" font-size="13" fill="#f7efe9">Units and frames</text>
+<text x="466" y="262" font-size="13" fill="#f7efe9">Every failure stops</text>
+<text x="466" y="312" font-size="12" fill="#c2b2a6">Opus xhigh · Astra high</text>
+<path d="M645 224L689 224" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="689,224 682.0,220.2 682.0,227.8" fill="#8d7d72"/>
+<rect x="692" y="122" width="160" height="204" rx="10" fill="#241a14" stroke="#4cc38a"/><text x="706" y="150" font-size="14" fill="#f7efe9" font-weight="700">Real-device test</text>
+<text x="706" y="178" font-size="13" fill="#f7efe9">Approved and run</text>
+<text x="706" y="199" font-size="13" fill="#f7efe9">by a person</text>
+<path d="M667 96V340" fill="none" stroke="#f0716c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<text x="655" y="108" font-size="13" fill="#f0716c" font-weight="700" text-anchor="end">Agents stop here</text><text x="692" y="108" font-size="13" fill="#4cc38a" font-weight="700">People only</text>
+<text x="28" y="364" font-size="13" fill="#c2b2a6">Profile on or off, agents never command a real device, and a change to device values is at least Hard.</text>
+</svg>

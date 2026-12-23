@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 608" width="880" height="608" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">Picking a model per tier: Claude Code</title>
+<desc id="b">Standard: claude-sonnet-5-6-medium; Hard: claude-opus-5-6-medium; Architecture / Critical: claude-opus-5-6-high</desc>
+<rect x="0.5" y="0.5" width="879" height="607" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">Picking a model per tier: Claude Code</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">The leftmost (cheapest) point above the dashed quality floor wins. Vertical: Terminal-Bench, a coding test.</text>
+<path d="M72 446.5H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="450.462" font-size="12" fill="#c2b2a6" text-anchor="end">0.2</text>
+<path d="M72 384.9H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="388.923" font-size="12" fill="#c2b2a6" text-anchor="end">0.3</text>
+<path d="M72 323.4H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="327.385" font-size="12" fill="#c2b2a6" text-anchor="end">0.4</text>
+<path d="M72 261.8H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="265.846" font-size="12" fill="#c2b2a6" text-anchor="end">0.5</text>
+<path d="M72 200.3H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="204.308" font-size="12" fill="#c2b2a6" text-anchor="end">0.6</text>
+<path d="M72 138.8H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="142.769" font-size="12" fill="#c2b2a6" text-anchor="end">0.7</text>
+<path d="M72 508H852" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="115.861" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$0.2</text>
+<text x="255.561" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$0.5</text>
+<text x="361.241" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$1</text>
+<text x="466.92" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$2</text>
+<text x="606.62" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$5</text>
+<text x="712.3" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$10</text>
+<text x="817.979" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$20</text>
+<text x="462" y="550" font-size="13" fill="#c2b2a6" text-anchor="middle">Cost per task (USD, log scale)</text>
+<path d="M72 261.8H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="254.846" font-size="12" fill="#c2b2a6">Standard floor 0.50</text>
+<path d="M72 169.5H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="185.538" font-size="12" fill="#c2b2a6">Hard floor 0.65</text>
+<path d="M72 157.2H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="150.231" font-size="12" fill="#c2b2a6">Critical floor 0.67</text>
+<path d="M103.1 492.0L243.8 476.0L333.9 429.8L404.6 392.3" fill="none" stroke="#a85a2a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="103.1" cy="492.0" r="5" fill="#a85a2a" stroke="#17110d" stroke-width="2"/>
+<circle cx="243.8" cy="476.0" r="5" fill="#a85a2a" stroke="#17110d" stroke-width="2"/>
+<circle cx="333.9" cy="429.8" r="5" fill="#a85a2a" stroke="#17110d" stroke-width="2"/>
+<circle cx="404.6" cy="392.3" r="5" fill="#a85a2a" stroke="#17110d" stroke-width="2"/>
+<text x="416.605" y="397.308" font-size="13" fill="#c2b2a6">Haiku 5.5</text>
+<path d="M271.7 286.5L315.5 249.5L415.2 218.2L519.8 190.5" fill="none" stroke="#d9682a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="271.7" cy="286.5" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<circle cx="415.2" cy="218.2" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<circle cx="519.8" cy="190.5" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<text x="531.79" y="198.462" font-size="13" fill="#c2b2a6">Sonnet 5.6</text>
+<path d="M417.2 172.0L435.0 162.2L481.3 152.9L551.2 146.8" fill="none" stroke="#ff9a5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="417.2" cy="172.0" r="5" fill="#ff9a5c" stroke="#17110d" stroke-width="2"/>
+<circle cx="551.2" cy="146.8" r="5" fill="#ff9a5c" stroke="#17110d" stroke-width="2"/>
+<text x="565.235" y="151.769" font-size="13" fill="#c2b2a6">Opus 5.6</text>
+<path d="M562.4 234.2L594.3 234.2L726.9 199.7L804.1 190.5" fill="none" stroke="#ffd9bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="562.4" cy="234.2" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<circle cx="594.3" cy="234.2" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<circle cx="726.9" cy="199.7" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<circle cx="804.1" cy="190.5" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<text x="804.102" y="216.462" font-size="13" fill="#c2b2a6" text-anchor="middle">Fable 5.2</text>
+<circle cx="315.5" cy="249.5" r="15" fill="#d9682a" opacity=".25"/><circle cx="315.5" cy="249.5" r="8" fill="#d9682a" stroke="#f7efe9" stroke-width="2"/>
+<path d="M315.5 238.5L295.5 217.5" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="295.539" y="211.538" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="end">Standard: Sonnet medium</text>
+<circle cx="435.0" cy="162.2" r="15" fill="#ff9a5c" opacity=".25"/><circle cx="435.0" cy="162.2" r="8" fill="#ff9a5c" stroke="#f7efe9" stroke-width="2"/>
+<path d="M435.0 151.2L395.0 116.2" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="394.981" y="110.154" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="end">Hard: Opus medium</text>
+<circle cx="481.3" cy="152.9" r="15" fill="#ff9a5c" opacity=".25"/><circle cx="481.3" cy="152.9" r="8" fill="#ff9a5c" stroke="#f7efe9" stroke-width="2"/>
+<path d="M481.3 141.9L497.3 114.9" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="497.312" y="108.923" font-size="14" fill="#f7efe9" font-weight="700">Architecture* · Critical: Opus high</text>
+<text x="28" y="574" font-size="12" fill="#c2b2a6">One line per model; its points are low, medium, high, xhigh. max is never picked, so it is left out.</text>
+<text x="28" y="592" font-size="12" fill="#c2b2a6">* Architecture has its own floor: Intelligence Index 60. Source: Artificial Analysis, 2026-12-23.</text>
+</svg>

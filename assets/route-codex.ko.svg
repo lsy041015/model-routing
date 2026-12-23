@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 574" width="880" height="574" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">요청 하나가 가는 길: Codex CLI</title>
+<desc id="b">오타 하나 고쳐 줘 &gt; Easy; 재시도 횟수 쓰는 곳을 전부 찾아 줘 &gt; 찾기; 이 로그에서 오류만 뽑아 줘 &gt; 읽기; 쿠폰 필드 추가해 줘. 테스트는 있어 &gt; Standard; 메일에서 지난달 견적을 찾아 줘 &gt; 메일·웹 조사; 가끔 멈추는데 이유를 모르겠어 &gt; Hard; DB 스키마를 새 구조로 옮겨 줘 &gt; Architecture; 결제 배포 전에 리뷰해 줘 &gt; Critical 리뷰</desc>
+<rect x="0.5" y="0.5" width="879" height="573" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">요청 하나가 가는 길: Codex CLI</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">선이 밝을수록 비싼 모델이에요. 추론강도는 오른쪽에 적었어요.</text>
+<path d="M500 526C545 526 545 484 588 484" fill="none" stroke="#ffd9bf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 526C545 526 545 484 588 484" fill="none" stroke="#ffd9bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 470C545 470 545 406 588 406" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 470C545 470 545 406 588 406" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 414C545 414 545 376 588 376" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 414C545 414 545 376 588 376" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 358C545 358 545 346 588 346" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 358C545 358 545 346 588 346" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 302C545 302 545 268 588 268" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 302C545 302 545 268 588 268" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 246C545 246 545 238 588 238" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 246C545 246 545 238 588 238" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 190C545 190 545 208 588 208" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 190C545 190 545 208 588 208" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 134C545 134 545 132 588 132" fill="none" stroke="#8d7d72" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 134C545 134 545 132 588 132" fill="none" stroke="#8d7d72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="102" font-size="13" fill="#c2b2a6">내가 한 말</text>
+<text x="436" y="102" font-size="13" fill="#c2b2a6" text-anchor="middle">종류와 난이도</text>
+<text x="590" y="102" font-size="13" fill="#c2b2a6">맡는 에이전트와 추론강도</text>
+<rect x="372" y="112" width="128" height="436" rx="14" fill="#241a14" stroke="#4a392e"/>
+<rect x="590" y="112" width="262" height="40" rx="10" fill="#241a14" stroke="#4a392e"/>
+<text x="606" y="137" font-size="14" fill="#f7efe9">메인 세션이 직접 처리</text>
+<rect x="590" y="166" width="262" height="124" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="176" width="4" height="104" rx="2" fill="#d9682a"/>
+<text x="606" y="189" font-size="14" fill="#f7efe9" font-weight="700">GPT-6.1 Terra</text>
+<text x="606" y="213" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">scout</text><text x="838" y="213" font-size="14" fill="#c2b2a6" text-anchor="end">low</text>
+<text x="606" y="243" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reader</text><text x="838" y="243" font-size="14" fill="#c2b2a6" text-anchor="end">high</text>
+<text x="606" y="273" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer</text><text x="838" y="273" font-size="14" fill="#c2b2a6" text-anchor="end">high</text>
+<rect x="590" y="304" width="262" height="124" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="314" width="4" height="104" rx="2" fill="#ff9a5c"/>
+<text x="606" y="327" font-size="14" fill="#f7efe9" font-weight="700">GPT-6.2 Sol</text>
+<text x="606" y="351" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">extractor</text><text x="838" y="351" font-size="14" fill="#c2b2a6" text-anchor="end">medium</text>
+<text x="606" y="381" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text><text x="838" y="381" font-size="14" fill="#c2b2a6" text-anchor="end">medium</text>
+<text x="606" y="411" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-high</text><text x="838" y="411" font-size="14" fill="#c2b2a6" text-anchor="end">high</text>
+<rect x="590" y="442" width="262" height="64" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="452" width="4" height="44" rx="2" fill="#ffd9bf"/>
+<text x="606" y="465" font-size="14" fill="#f7efe9" font-weight="700">GPT-6.3 Astra</text>
+<text x="606" y="489" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer-critical</text><text x="838" y="489" font-size="14" fill="#c2b2a6" text-anchor="end">high</text>
+<path d="M334 134H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="114" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="139" font-size="14" fill="#f7efe9">오타 하나 고쳐 줘</text>
+<text x="436" y="139" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Easy</text>
+<path d="M334 190H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="170" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="195" font-size="14" fill="#f7efe9">재시도 횟수 쓰는 곳을 전부 찾아 줘</text>
+<text x="436" y="195" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">찾기</text>
+<path d="M334 246H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="226" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="251" font-size="14" fill="#f7efe9">이 로그에서 오류만 뽑아 줘</text>
+<text x="436" y="251" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">읽기</text>
+<path d="M334 302H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="282" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="307" font-size="14" fill="#f7efe9">쿠폰 필드 추가해 줘. 테스트는 있어</text>
+<text x="436" y="307" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Standard</text>
+<path d="M334 358H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="338" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="363" font-size="14" fill="#f7efe9">메일에서 지난달 견적을 찾아 줘</text>
+<text x="436" y="363" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">메일·웹 조사</text>
+<path d="M334 414H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="394" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="419" font-size="14" fill="#f7efe9">가끔 멈추는데 이유를 모르겠어</text>
+<text x="436" y="419" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Hard</text>
+<path d="M334 470H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="450" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="475" font-size="14" fill="#f7efe9">DB 스키마를 새 구조로 옮겨 줘</text>
+<text x="436" y="475" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Architecture</text>
+<path d="M334 526H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="506" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="531" font-size="14" fill="#f7efe9">결제 배포 전에 리뷰해 줘</text>
+<text x="436" y="531" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Critical 리뷰</text>
+</svg>

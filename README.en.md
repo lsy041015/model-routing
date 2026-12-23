@@ -4,54 +4,138 @@
 
 <p align="center"><a href="README.md">한국어</a> · <b>English</b></p>
 
+<p align="center"><a href="https://github.com/lsy041015/model-routing/actions/workflows/test.yml"><img src="https://github.com/lsy041015/model-routing/actions/workflows/test.yml/badge.svg?branch=main" alt="test"></a></p>
+
 # model-routing
 
 A Claude Code and Codex CLI plugin that sends each subagent to the model and reasoning effort its task actually needs.
 
 I kept catching my subagents doing easy lookups on the most expensive model, so I wrote down which model each kind of task
-should get and packaged that table, plus the agents that follow it, as a plugin. I run it every day. Each plugin routes only to
-its own vendor's models; the session defaults, difficulty scale, delegation checklist and escalation order are shared in
-[`core/RULES.md`](core/RULES.md).
+should get and packaged that table, plus the agents that follow it, as a plugin. I run it every day.
 
-### Default
+The main session is the chat you type in; a subagent is a helper it starts to hand work to. Effort sets how deeply the model
+thinks.
 
-| Tier | Used for | Claude Code | Codex |
-|---|---|---|---|
-| Lookup | find files, symbols, config, log lines | `scout` haiku / low | `scout` terra / low |
-| Read | facts from files, logs, pasted docs, one URL | `reader` sonnet / low | `reader` terra / high |
-| Tool loops | facts via mail, chat, drive or many web pages | `extractor` sonnet / medium | `extractor` sol / medium |
-| Standard | 2-5 file change or review with tests | `implementer`, `reviewer-lite` sonnet / medium | `implementer`, `reviewer-lite` terra / high |
-| Hard | unknown cause, concurrency, cross-module, no tests, performance, visual output, changes to what reaches a device | `implementer-hard`, `reviewer` opus / medium (then high, then xhigh) | `implementer-hard`, `reviewer` sol / medium (then sol / high) |
-| Architecture | architecture decisions, major refactors, schema or data migrations | `architect`, `reviewer` opus / high (then xhigh) | `implementer-high`, `reviewer-high` sol / high |
-| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard` opus / high (then xhigh); reviews: `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
-| Escalation | implementation only, after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
+<p align="center"><img src="assets/route-claude.en.svg" alt="Eight example requests going to the main session or to Haiku, Sonnet and Opus agents by kind and difficulty" width="880"></p>
 
-The escalation chains. Each step comes after one fix round on the same worker; when the end of a chain fails, stop and report to
-the user.
+What separates Easy from Critical is under [Picking a model](#picking-a-model). Codex CLI works the same way on OpenAI models; its
+picture is under [Codex CLI](#codex-cli).
 
-- Claude implementation, Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
-- Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high → xhigh → after xhigh failed twice, `critical` fable / high
-- Claude reviews: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh
-- Codex implementation: terra high → sol medium → sol high (`implementer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
-- Codex implementation, Critical / Hardware: `astra-hard` → after two failures, `architect`
-- Codex reviews: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high (also the Architecture review pick) → `reviewer-critical` astra / high (read-only, also the first pick for Critical / Hardware reviews) → stop
+<p align="center"><a href="#install">Install</a> · <a href="#picking-a-model">Picking a model</a> · <a href="#delegating-a-task">Delegating a task</a> · <a href="#escalation">Escalation</a> · <a href="#the-guard">The guard</a> · <a href="#hardware-profile">Hardware profile</a> · <a href="#claude-code-agents">Agents</a> · <a href="#codex-cli">Codex CLI</a> · <a href="#measuring">Measuring</a></p>
 
-Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
+## Install
 
-Standard through Critical use the cheapest variant at or above a quality floor: for Claude, Terminal-Bench 0.50 for Standard,
-0.65 for Hard, Intelligence Index 60 for Architecture, Terminal-Bench 0.67 for Critical. For Codex the floors
-are 0.40, 0.50, Intelligence Index 50 and 0.62. Ties go to the faster one, and `max` is never picked.
-`scripts/refresh.py --pick` recomputes the picks from the stored numbers.
+### Claude Code
 
-### Hardware profile (off by default)
+```
+/plugin marketplace add lsy041015/model-routing
+/plugin install model-routing@model-routing
+```
 
-| Tier | Used for | Claude Code | Codex |
-|---|---|---|---|
-| Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / high, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
-| Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
-| Review escalation | after a thin review still falls short following one follow-up | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
+Then start a new session and work as usual; Claude picks the agent. Agents are named `model-routing:<agent>`, e.g.
+`model-routing:scout`, so you can also ask for one:
 
-### What goes in each tier
+```
+Where is the retry limit set?                          -> scout, or main itself for a single lookup
+Add a coupon field to checkout, tests are in tests/    -> implementer, then reviewer-lite
+Review deploy.sh before I run it                       -> reviewer at xhigh (production path)
+Use model-routing:reviewer on the last commit          -> the agent you named
+```
+
+Requirements:
+
+- Claude Code v2.1.295 or later.
+- Python 3.9 or later as `python3` on the PATH, for the two hooks and the scripts. Without it the session reminder and the guard are
+  off; the agents and the skill still work.
+- Linux or macOS. It is developed on Linux and has not been tried on Windows.
+
+<details>
+<summary>Settings worth adding yourself (built-in agents, no Fable access, ...)</summary>
+
+A few things the plugin can't set for you:
+
+- Built-in `general-purpose` and `Plan` inherit your main model. Make them cheaper in `~/.claude/settings.json`:
+  `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
+- `usage.py` and `refresh.py` come with the plugin, but in a cache folder whose path changes with every version. To run them
+  yourself, or to edit `extras/Explore.md`, clone the repo: `git clone https://github.com/lsy041015/model-routing`
+- To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
+- No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
+  `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.` The Fable
+  step only comes after Opus xhigh has failed, so the chain ends there instead.
+- The plugin's `SessionStart` hook automatically injects a routing reminder at session start; optionally add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md` to reinforce it.
+
+</details>
+
+<details>
+<summary>Update and uninstall</summary>
+
+Update, then start a new session:
+
+```
+claude plugin marketplace update model-routing
+claude plugin update model-routing@model-routing
+```
+
+Uninstall, then remove the lines you added to `~/.claude/CLAUDE.md` and `settings.json` (and `~/.claude/agents/Explore.md` if you copied it):
+
+```
+claude plugin uninstall model-routing@model-routing
+claude plugin marketplace remove model-routing
+```
+
+</details>
+
+### Codex
+
+```
+git clone https://github.com/lsy041015/model-routing
+cd model-routing
+sh codex/install.sh        # copies the role files into ~/.codex/agents
+codex plugin marketplace add lsy041015/model-routing
+codex plugin add model-routing@model-routing
+```
+
+Add the tables that `install.sh` prints to `config.toml`, then start a new session.
+
+<details>
+<summary>What the install script does, and recommended settings</summary>
+
+The `scripts/usage.py`, `scripts/refresh.py` and `routing/gpt_rows.json` paths the skill mentions live under `codex/` in the clone.
+A Codex plugin can't register subagents, so `install.sh` in the clone copies `codex/agents/*.toml` into `$CODEX_HOME/agents` and prints
+the tables to add to `config.toml`; it never edits `config.toml`. Role files that differ from this version are kept unless you pass
+`--force`, which replaces them and leaves your old file next to it as `<file>.bak-<time>`. `gpt-6.3-astra` needs Codex CLI 0.177.0
+or later; if `/model` does not list it yet, set `model` back to `gpt-6.2-astra` in the `astra-hard`, `reviewer-critical` and
+`architect` role files. Recommended main session: `gpt-6.2-sol` at medium. Rules always
+on: add `Before spawning a subagent, follow the model-routing skill.` to `~/.codex/AGENTS.md`.
+
+</details>
+
+<details>
+<summary>Upgrade and uninstall</summary>
+
+Upgrading from an older version:
+
+1. `git pull` in the clone, then `codex plugin marketplace upgrade` and `codex plugin add model-routing@model-routing`.
+2. `sh codex/install.sh --force`. If you had changed a role file (say, its `model`), copy your change back from the `.bak-` file.
+3. Edit `config.toml` as the script says: it names the tables to add, replace or remove and prints the new ones. Your own
+   `[agents.<name>]` roles stay as they are.
+4. If it lists a role file that is no longer used (e.g. `implementer-xhigh.toml`), delete it; the script deletes nothing.
+
+To uninstall: `codex plugin remove model-routing@model-routing`, `codex plugin marketplace remove model-routing`, then delete the 12
+role files listed under [Codex CLI](#codex-cli) from `~/.codex/agents` and their `[agents.<name>]` tables from `config.toml`.
+
+</details>
+
+## Picking a model
+
+First, the difficulty. When several signals apply, the highest tier wins.
+
+<p align="center"><img src="assets/tiers.en.svg" alt="Questions asked from the top: Critical, Architecture, Easy, Hard. The first yes decides the tier; the rest is Standard" width="880"></p>
+
+Finding, reading and searching mail or the web skip the difficulty: the kind of work alone sends them to `scout`, `reader` or `extractor`.
+
+<details>
+<summary>What goes in each tier, and easy-to-miss boundaries</summary>
 
 When several signals apply, the highest tier wins.
 
@@ -82,7 +166,67 @@ Easy-to-miss boundaries:
 - Batches with automatic checks run at the low tier first and re-run only the failures one tier up, never for Critical, Hardware or
   device-floor work; those start on their own tier.
 
-What it does:
+</details>
+
+Prices differ a lot. On the same task, `scout` (Haiku low) costs about a ninth of `implementer-hard` (Opus medium).
+
+<p align="center"><img src="assets/cost-claude.en.svg" alt="Bar chart of cost and time per task for each Claude agent, from 0.18 dollars for scout to 11 dollars for critical" width="880"></p>
+
+Cheapest does not always win, though. Each tier has a quality floor, and the cheapest model above that floor gets the work.
+
+<p align="center"><img src="assets/picks-claude.en.svg" alt="Cost per task against Terminal-Bench score for Claude models. Standard picks Sonnet medium, Hard picks Opus medium, Architecture and Critical pick Opus high" width="880"></p>
+
+<details>
+<summary>The full tier table (Claude Code · Codex)</summary>
+
+| Tier | Used for | Claude Code | Codex |
+|---|---|---|---|
+| Lookup | find files, symbols, config, log lines | `scout` haiku / low | `scout` terra / low |
+| Read | facts from files, logs, pasted docs, one URL | `reader` sonnet / low | `reader` terra / high |
+| Tool loops | facts via mail, chat, drive or many web pages | `extractor` sonnet / medium | `extractor` sol / medium |
+| Standard | 2-5 file change or review with tests | `implementer`, `reviewer-lite` sonnet / medium | `implementer`, `reviewer-lite` terra / high |
+| Hard | unknown cause, concurrency, cross-module, no tests, performance, visual output, changes to what reaches a device | `implementer-hard`, `reviewer` opus / medium (then high, then xhigh) | `implementer-hard`, `reviewer` sol / medium (then sol / high) |
+| Architecture | architecture decisions, major refactors, schema or data migrations | `architect`, `reviewer` opus / high (then xhigh) | `implementer-high`, `reviewer-high` sol / high |
+| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard` opus / high (then xhigh); reviews: `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
+| Escalation | implementation only, after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
+
+Each plugin routes only to
+its own vendor's models; the session defaults, difficulty scale, delegation checklist and escalation order are shared in
+[`core/RULES.md`](core/RULES.md).
+
+</details>
+
+<details>
+<summary>Quality floors, and what the numbers decided</summary>
+
+Standard through Critical use the cheapest variant at or above a quality floor: for Claude, Terminal-Bench 0.50 for Standard,
+0.65 for Hard, Intelligence Index 60 for Architecture, Terminal-Bench 0.67 for Critical. For Codex the floors
+are 0.40, 0.50, Intelligence Index 50 and 0.62. Ties go to the faster one, and `max` is never picked.
+`scripts/refresh.py --pick` recomputes the picks from the stored numbers.
+
+- Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
+  so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
+  goes to Opus high: the cheapest over the Intelligence Index floor of 60 (61.2 at $2.20; Opus medium has 58.9).
+- On Codex the floors move Standard down to terra high (Terminal-Bench 0.429, $0.31), Hard to sol medium, Architecture to sol high
+  (Intelligence Index 51.1, $0.65) and Critical to astra high (Terminal-Bench 0.641, $2.39). A stuck Hard task moves to sol high.
+- Reading goes to Sonnet low: 3x faster than Haiku high (158 s vs 481 s) at a slightly higher hallucination rate (0.417 vs 0.389).
+  Codex uses terra high, where hallucination is low (0.370).
+- "Critical" means the change itself reaches production. Device control moved into the Hardware profile; most people don't need it,
+  so it is off by default, and even when on, simulation, local benchmarks, measurement of logs, recordings or simulation output, and UI
+  styling stay Hard. Even when off, a change to what reaches a device is at least Hard.
+- Codex usage is read from `state_<n>.sqlite`, not rollout files. Codex now keeps subagent records in that DB; reading only the
+  files found 1 of 329 runs. The DB has no per-call tokens, so only `--tokens` reads the rollout files.
+
+</details>
+
+## Delegating a task
+
+Small things are not delegated; the main session just does them. Everything else goes through these steps.
+
+<p align="center"><img src="assets/lifecycle.en.svg" alt="Steps of a delegated task: agree, delegate, check and review at the same time, clear. A problem found in either goes back to delegate" width="880"></p>
+
+<details>
+<summary>The rules in full: sessions, delegation, visual output, benchmark refresh</summary>
 
 - **Session defaults** — `/clear` after each task, `/compact` around 300K tokens, no session past a day. Only you can run
   these, so the agent says in one line when it is time. A single lookup or an edit to 1-2 files already open stays in the main session,
@@ -109,32 +253,90 @@ What it does:
 - **Real usage** — `scripts/usage.py` reads this machine's logs and shows which model and effort your subagents actually ran on, and
   with `--tokens`, which agents the tokens went to.
 
-A few things I paid attention to:
+</details>
 
-- Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
-  so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
-  goes to Opus high: the cheapest over the Intelligence Index floor of 60 (61.2 at $2.20; Opus medium has 58.9).
-- On Codex the floors move Standard down to terra high (Terminal-Bench 0.429, $0.31), Hard to sol medium, Architecture to sol high
-  (Intelligence Index 51.1, $0.65) and Critical to astra high (Terminal-Bench 0.641, $2.39). A stuck Hard task moves to sol high.
-- Reading goes to Sonnet low: 3x faster than Haiku high (158 s vs 481 s) at a slightly higher hallucination rate (0.417 vs 0.389).
-  Codex uses terra high, where hallucination is low (0.370).
-- "Critical" means the change itself reaches production. Device control moved into the Hardware profile; most people don't need it,
-  so it is off by default, and even when on, simulation, local benchmarks, measurement of logs, recordings or simulation output, and UI
-  styling stay Hard. Even when off, a change to what reaches a device is at least Hard.
-- Codex usage is read from `state_<n>.sqlite`, not rollout files. Codex now keeps subagent records in that DB; reading only the
-  files found 1 of 329 runs. The DB has no per-call tokens, so only `--tokens` reads the rollout files.
+## Escalation
 
-## Layout
+Work does not start on the most expensive model. It moves up one step only after a failure, and at the end of the chain the agent stops and reports.
 
-| Path | What |
+<p align="center"><img src="assets/escalation-claude.en.svg" alt="Claude escalation stairs. Implementation goes Sonnet medium, Opus medium, high, xhigh, Fable high. Reviews climb the same steps on read-only agents" width="880"></p>
+
+Fable, the last step, scores below Opus xhigh and costs more. It stays because a different model may get past what Opus failed
+twice.
+
+<details>
+<summary>Every escalation chain (Claude Code · Codex)</summary>
+
+The escalation chains. Each step comes after one fix round on the same worker; when the end of a chain fails, stop and report to
+the user.
+
+- Claude implementation, Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
+- Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high → xhigh → after xhigh failed twice, `critical` fable / high
+- Claude reviews: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh
+- Codex implementation: terra high → sol medium → sol high (`implementer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
+- Codex implementation, Critical / Hardware: `astra-hard` → after two failures, `architect`
+- Codex reviews: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high (also the Architecture review pick) → `reviewer-critical` astra / high (read-only, also the first pick for Critical / Hardware reviews) → stop
+
+Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
+
+</details>
+
+## The guard
+
+A hook stops an agent before it runs a risky command.
+
+<p align="center"><img src="assets/guard.en.svg" alt="Eight guard examples. Reading and tests pass; deleting files, git push, ssh and device commands are blocked; effort max asks first" width="880"></p>
+
+A `PreToolUse` hook checks what this plugin's own agents (`model-routing:*`) are about to run. It never touches the main session,
+built-in agents, your own agents or other plugins' agents.
+
+| Who | What it stops |
 |---|---|
-| `core/` | shared rules, the Hardware profile `profiles/hardware.md`, the AA scraper `aa.py`, `sync.py` that copies them into each plugin |
-| `claude/` | Claude Code plugin: skill, 13 agents, `SessionStart` + `PreToolUse` guard hooks (`hooks/`), `routing/routing.json` |
-| `codex/` | Codex plugin: skill, 12 role files + `install.sh`, `routing/gpt_rows.json` |
+| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, CAN, GPIO and I2C tools, setting up a real CAN interface, serial / SPI / I2C / GPIO / HID device files |
+| `reviewer`, `reviewer-lite`, `researcher` | the usual commands that change files, git state, a pull request (`gh`), installed packages or services. Reads, tests, and work on a copy in the temp folder go through; `git push` and publishing do not, even from there |
+| calls to this plugin's agents | a review sent to an agent that can edit, or an edit sent to a read-only one. `effort: "max"` asks you first (in `claude -p`, where nobody can answer, it is refused) |
 
-Branches `core`, `claude` and `codex` are snapshots from the initial build; `main` is current.
+To turn it off, add `{ "env": { "MODEL_ROUTING_GUARD": "off" } }` to `~/.claude/settings.json`. The agents' own instructions still
+tell them not to do these things.
 
-## Claude Code
+If you copied the agents to `~/.claude/agents`, use `"all"` instead: the guard then checks every subagent, built-in ones and your own
+included, but still never the main session.
+
+## Hardware profile
+
+Extra care for changes to the values a robot or machine receives.
+
+<p align="center"><img src="assets/hardware.en.svg" alt="A change to device values is implemented on Opus high, reviewed by a separate agent on Opus xhigh, and tested on the real device by a person" width="880"></p>
+
+If you work on code that sends values to real devices (robots, machines, firmware), add one line to your rules file
+(`~/.claude/CLAUDE.md` for Claude Code, `~/.codex/AGENTS.md` for Codex):
+
+```
+model-routing: Hardware profile on.
+```
+
+With it on, changes that alter what reaches a device start on the Critical pick, and before any real-device test a different
+reviewer at the Critical level (on Codex, the read-only `reviewer-critical`) checks them against a list: limits and saturation, emergency stop, timeouts and lost links, units
+and frames, and that every failure ends in a stop.
+
+<details>
+<summary>Tier table, and the device rules every agent carries</summary>
+
+| Tier | Used for | Claude Code | Codex |
+|---|---|---|---|
+| Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / high, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
+| Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
+| Review escalation | after a thin review still falls short following one follow-up | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
+
+Profile on or off, every agent refuses to send commands to a real device, robot
+or device bus, and to log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the
+brief asks; it stops and reports when a task needs that. In agents that can edit or run commands this rule wins over any other
+permission in the agent file or the brief; they run offline tests or simulation only, and a deploy is prepared (change plus exact
+command) but run by the user or the main session. A real-device test is approved and run by a person. Details: [`core/profiles/hardware.md`](core/profiles/hardware.md).
+
+</details>
+
+## Claude Code agents
 
 | Agent | Model | Effort | Use for |
 |---|---|---|---|
@@ -155,6 +357,19 @@ Branches `core`, `claude` and `codex` are snapshots from the initial build; `mai
 
 ## Codex CLI
 
+<p align="center"><img src="assets/route-codex.en.svg" alt="The same eight requests going to Terra, Sol and Astra agents on Codex" width="880"></p>
+
+<details>
+<summary>Codex cost, model picks and escalation pictures</summary>
+
+<p align="center"><img src="assets/cost-codex.en.svg" alt="Bar chart of cost and time per task for each Codex agent" width="880"></p>
+
+<p align="center"><img src="assets/picks-codex.en.svg" alt="Cost per task against Terminal-Bench score for Codex models. Standard picks Terra high, Hard Sol medium, Architecture Sol high, Critical Astra high" width="880"></p>
+
+<p align="center"><img src="assets/escalation-codex.en.svg" alt="Codex escalation stairs: Terra high, Sol medium, Sol high, Astra high, Astra xhigh" width="880"></p>
+
+</details>
+
 | Role | Model | Reasoning effort | Sandbox | Use for |
 |---|---|---|---|---|
 | `scout` | gpt-6.1-terra | low | read-only | find files, symbols, call sites, config |
@@ -170,121 +385,6 @@ Branches `core`, `claude` and `codex` are snapshots from the initial build; `mai
 | `reviewer-critical` | gpt-6.3-astra | high | read-only | Critical / Hardware review first pick, Hardware checklist; end of every review chain |
 | `architect` | gpt-6.3-astra | xhigh | workspace-write | implementation escalation, only after `astra-hard` failed twice; no reviews |
 | main session | gpt-6.2-sol | medium | - | Easy 1-2 file changes, planning, final verification |
-
-## Install
-
-Claude Code:
-
-```
-/plugin marketplace add lsy041015/model-routing
-/plugin install model-routing@model-routing
-```
-
-Then start a new session and work as usual; Claude picks the agent. Agents are named `model-routing:<agent>`, e.g.
-`model-routing:scout`, so you can also ask for one:
-
-```
-Where is the retry limit set?                          -> scout, or main itself for a single lookup
-Add a coupon field to checkout, tests are in tests/    -> implementer, then reviewer-lite
-Review deploy.sh before I run it                       -> reviewer at xhigh (production path)
-Use model-routing:reviewer on the last commit          -> the agent you named
-```
-
-Requirements:
-
-- Claude Code v2.1.295 or later.
-- Python 3.9 or later as `python3` on the PATH, for the two hooks and the scripts. Without it the session reminder and the guard are
-  off; the agents and the skill still work.
-- Linux or macOS. It is developed on Linux and has not been tried on Windows.
-
-A few things the plugin can't set for you:
-
-- Built-in `general-purpose` and `Plan` inherit your main model. Make them cheaper in `~/.claude/settings.json`:
-  `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
-- `usage.py` and `refresh.py` come with the plugin, but in a cache folder whose path changes with every version. To run them
-  yourself, or to edit `extras/Explore.md`, clone the repo: `git clone https://github.com/lsy041015/model-routing`
-- To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
-- No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
-  `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.` The Fable
-  step only comes after Opus xhigh has failed, so the chain ends there instead.
-- The plugin's `SessionStart` hook automatically injects a routing reminder at session start; optionally add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md` to reinforce it.
-
-Update, then start a new session:
-
-```
-claude plugin marketplace update model-routing
-claude plugin update model-routing@model-routing
-```
-
-Uninstall, then remove the lines you added to `~/.claude/CLAUDE.md` and `settings.json` (and `~/.claude/agents/Explore.md` if you copied it):
-
-```
-claude plugin uninstall model-routing@model-routing
-claude plugin marketplace remove model-routing
-```
-
-### The guard
-
-A `PreToolUse` hook checks what this plugin's own agents (`model-routing:*`) are about to run. It never touches the main session,
-built-in agents, your own agents or other plugins' agents.
-
-| Who | What it stops |
-|---|---|
-| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, CAN, GPIO and I2C tools, setting up a real CAN interface, serial / SPI / I2C / GPIO / HID device files |
-| `reviewer`, `reviewer-lite`, `researcher` | the usual commands that change files, git state, a pull request (`gh`), installed packages or services. Reads, tests, and work on a copy in the temp folder go through; `git push` and publishing do not, even from there |
-| calls to this plugin's agents | a review sent to an agent that can edit, or an edit sent to a read-only one. `effort: "max"` asks you first (in `claude -p`, where nobody can answer, it is refused) |
-
-To turn it off, add `{ "env": { "MODEL_ROUTING_GUARD": "off" } }` to `~/.claude/settings.json`. The agents' own instructions still
-tell them not to do these things.
-
-If you copied the agents to `~/.claude/agents`, use `"all"` instead: the guard then checks every subagent, built-in ones and your own
-included, but still never the main session.
-
-Codex CLI:
-
-```
-git clone https://github.com/lsy041015/model-routing
-cd model-routing
-sh codex/install.sh        # copies the role files into ~/.codex/agents
-codex plugin marketplace add lsy041015/model-routing
-codex plugin add model-routing@model-routing
-```
-
-The `scripts/usage.py`, `scripts/refresh.py` and `routing/gpt_rows.json` paths the skill mentions live under `codex/` in the clone.
-A Codex plugin can't register subagents, so `install.sh` in the clone copies `codex/agents/*.toml` into `$CODEX_HOME/agents` and prints
-the tables to add to `config.toml`; it never edits `config.toml`. Role files that differ from this version are kept unless you pass
-`--force`, which replaces them and leaves your old file next to it as `<file>.bak-<time>`. `gpt-6.3-astra` needs Codex CLI 0.177.0
-or later; if `/model` does not list it yet, set `model` back to `gpt-6.2-astra` in the `astra-hard`, `reviewer-critical` and
-`architect` role files. Recommended main session: `gpt-6.2-sol` at medium. Rules always
-on: add `Before spawning a subagent, follow the model-routing skill.` to `~/.codex/AGENTS.md`.
-
-Upgrading from an older version:
-
-1. `git pull` in the clone, then `codex plugin marketplace upgrade` and `codex plugin add model-routing@model-routing`.
-2. `sh codex/install.sh --force`. If you had changed a role file (say, its `model`), copy your change back from the `.bak-` file.
-3. Edit `config.toml` as the script says: it names the tables to add, replace or remove and prints the new ones. Your own
-   `[agents.<name>]` roles stay as they are.
-4. If it lists a role file that is no longer used (e.g. `implementer-xhigh.toml`), delete it; the script deletes nothing.
-
-To uninstall: `codex plugin remove model-routing@model-routing`, `codex plugin marketplace remove model-routing`, then delete the 12
-role files listed under [Codex CLI](#codex-cli) from `~/.codex/agents` and their `[agents.<name>]` tables from `config.toml`.
-
-### Turning on the Hardware profile
-
-If you work on code that sends values to real devices (robots, machines, firmware), add one line to your rules file
-(`~/.claude/CLAUDE.md` for Claude Code, `~/.codex/AGENTS.md` for Codex):
-
-```
-model-routing: Hardware profile on.
-```
-
-With it on, changes that alter what reaches a device start on the Critical pick, and before any real-device test a different
-reviewer at the Critical level (on Codex, the read-only `reviewer-critical`) checks them against a list: limits and saturation, emergency stop, timeouts and lost links, units
-and frames, and that every failure ends in a stop. Profile on or off, every agent refuses to send commands to a real device, robot
-or device bus, and to log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the
-brief asks; it stops and reports when a task needs that. In agents that can edit or run commands this rule wins over any other
-permission in the agent file or the brief; they run offline tests or simulation only, and a deploy is prepared (change plus exact
-command) but run by the user or the main session. A real-device test is approved and run by a person. Details: [`core/profiles/hardware.md`](core/profiles/hardware.md).
 
 ## Measuring
 
@@ -321,5 +421,16 @@ the `zstd` command installed, and says so when it skips them.
   read any page. It also stops, says why and
   leaves the file as it is when a stored value would become empty, the scoring version changed or a tier would get another pick. Pass `--force` to accept that
   after checking, and set the floors in `tiers` again if the scoring version changed.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `core/` | shared rules, the Hardware profile `profiles/hardware.md`, the AA scraper `aa.py`, `sync.py` that copies them into each plugin |
+| `claude/` | Claude Code plugin: skill, 13 agents, `SessionStart` + `PreToolUse` guard hooks (`hooks/`), `routing/routing.json` |
+| `codex/` | Codex plugin: skill, 12 role files + `install.sh`, `routing/gpt_rows.json` |
+| `assets/` | the README pictures and `build.py`, which draws them from the JSON files in `routing/` |
+
+Branches `core`, `claude` and `codex` are snapshots from the initial build; `main` is current.
 
 MIT licensed.

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880" height="460" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">Cost and time per task: Codex CLI</title>
+<desc id="b">scout (GPT-6.1 Terra low) $0.08, 98 s; reader, implementer (GPT-6.1 Terra high) $0.31, 347 s; implementer-hard, reviewer (GPT-6.2 Sol medium) $0.47, 252 s; implementer-high (GPT-6.2 Sol high) $0.65, 355 s; astra-hard, reviewer-critical (GPT-6.3 Astra high) $2.39, 312 s; architect (GPT-6.3 Astra xhigh) $3.37, 459 s</desc>
+<rect x="0.5" y="0.5" width="879" height="459" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">Cost and time per task: Codex CLI</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">Bar color is the model: the more expensive, the brighter.</text>
+<text x="318" y="106" font-size="13" fill="#c2b2a6">Cost (USD)</text>
+<path d="M318 123h2.8q2.8 0 2.8 2.8v12.4q0 2.8 -2.8 2.8h-2.8z" fill="#d9682a"/>
+<text x="331.56" y="137" font-size="14" fill="#f7efe9">$0.08</text>
+<path d="M318 173h18.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-18.2z" fill="#d9682a"/>
+<text x="348.239" y="187" font-size="14" fill="#f7efe9">$0.31</text>
+<path d="M318 223h29.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-29.8z" fill="#ff9a5c"/>
+<text x="359.787" y="237" font-size="14" fill="#f7efe9">$0.47</text>
+<path d="M318 273h42.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-42.2z" fill="#ff9a5c"/>
+<text x="372.189" y="287" font-size="14" fill="#f7efe9">$0.65</text>
+<path d="M318 323h166.5q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-166.5z" fill="#ffd9bf"/>
+<text x="496.502" y="337" font-size="14" fill="#f7efe9">$2.39</text>
+<path d="M318 373h236.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-236.0z" fill="#ffd9bf"/>
+<text x="566" y="387" font-size="14" fill="#f7efe9">$3.37</text>
+<path d="M318 114V400" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="106" font-size="13" fill="#c2b2a6">Time (seconds)</text>
+<path d="M640 123h28.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-28.0z" fill="#d9682a"/>
+<text x="680.026" y="137" font-size="14" fill="#f7efe9">98</text>
+<path d="M640 173h109.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-109.4z" fill="#d9682a"/>
+<text x="761.399" y="187" font-size="14" fill="#f7efe9">347</text>
+<path d="M640 223h78.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-78.4z" fill="#ff9a5c"/>
+<text x="730.353" y="237" font-size="14" fill="#f7efe9">252</text>
+<path d="M640 273h112.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-112.0z" fill="#ff9a5c"/>
+<text x="764.013" y="287" font-size="14" fill="#f7efe9">355</text>
+<path d="M640 323h98.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-98.0z" fill="#ffd9bf"/>
+<text x="749.961" y="337" font-size="14" fill="#f7efe9">312</text>
+<path d="M640 373h146.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-146.0z" fill="#ffd9bf"/>
+<text x="798" y="387" font-size="14" fill="#f7efe9">459</text>
+<path d="M640 114V400" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="130" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">scout</text>
+<text x="28" y="148" font-size="13" fill="#c2b2a6">GPT-6.1 Terra low</text>
+<text x="28" y="180" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reader, implementer</text>
+<text x="28" y="198" font-size="13" fill="#c2b2a6">GPT-6.1 Terra high</text>
+<text x="28" y="230" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard, reviewer</text>
+<text x="28" y="248" font-size="13" fill="#c2b2a6">GPT-6.2 Sol medium</text>
+<text x="28" y="280" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-high</text>
+<text x="28" y="298" font-size="13" fill="#c2b2a6">GPT-6.2 Sol high</text>
+<text x="28" y="330" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">astra-hard, reviewer-critical</text>
+<text x="28" y="348" font-size="13" fill="#c2b2a6">GPT-6.3 Astra high</text>
+<text x="28" y="380" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text>
+<text x="28" y="398" font-size="13" fill="#c2b2a6">GPT-6.3 Astra xhigh · last resort only</text>
+<text x="28" y="438" font-size="12" fill="#c2b2a6">Per Artificial Analysis Intelligence Index task at API list prices (2026-12-23). Not your bill.</text>
+</svg>

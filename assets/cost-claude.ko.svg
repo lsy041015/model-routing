@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 510" width="880" height="510" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">작업 하나의 비용과 시간: Claude Code</title>
+<desc id="b">scout (Haiku 5.5 low) $0.18, 175 s; reader (Sonnet 5.6 low) $0.56, 158 s; implementer, reviewer-lite (Sonnet 5.6 medium) $0.74, 205 s; implementer-hard, reviewer (Opus 5.6 medium) $1.62, 273 s; architect (Opus 5.6 high) $2.20, 345 s; reviewer (Critical) (Opus 5.6 xhigh) $3.48, 525 s; critical (Fable 5.2 high) $11.00, 1125 s</desc>
+<rect x="0.5" y="0.5" width="879" height="509" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">작업 하나의 비용과 시간: Claude Code</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">막대 색은 모델이에요. 비싼 모델일수록 밝아요.</text>
+<text x="318" y="106" font-size="13" fill="#c2b2a6">비용 (USD)</text>
+<path d="M318 123h2.0q2.0 0 2.0 2.0v14.0q0 2.0 -2.0 2.0h-2.0z" fill="#a85a2a"/>
+<text x="330.013" y="137" font-size="14" fill="#f7efe9">$0.18</text>
+<path d="M318 173h8.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-8.1z" fill="#d9682a"/>
+<text x="338.128" y="187" font-size="14" fill="#f7efe9">$0.56</text>
+<path d="M318 223h12.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-12.2z" fill="#d9682a"/>
+<text x="342.163" y="237" font-size="14" fill="#f7efe9">$0.74</text>
+<path d="M318 273h31.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-31.4z" fill="#ff9a5c"/>
+<text x="361.379" y="287" font-size="14" fill="#f7efe9">$1.62</text>
+<path d="M318 323h43.9q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-43.9z" fill="#ff9a5c"/>
+<text x="373.943" y="337" font-size="14" fill="#f7efe9">$2.20</text>
+<path d="M318 373h71.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-71.8z" fill="#ff9a5c"/>
+<text x="401.841" y="387" font-size="14" fill="#f7efe9">$3.48</text>
+<path d="M318 423h236.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-236.0z" fill="#ffd9bf"/>
+<text x="566" y="437" font-size="14" fill="#f7efe9">$11.00</text>
+<path d="M318 114V450" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="106" font-size="13" fill="#c2b2a6">시간 (초)</text>
+<path d="M640 123h19.3q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-19.3z" fill="#a85a2a"/>
+<text x="671.333" y="137" font-size="14" fill="#f7efe9">175</text>
+<path d="M640 173h17.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-17.1z" fill="#d9682a"/>
+<text x="669.067" y="187" font-size="14" fill="#f7efe9">158</text>
+<path d="M640 223h23.3q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-23.3z" fill="#d9682a"/>
+<text x="675.333" y="237" font-size="14" fill="#f7efe9">205</text>
+<path d="M640 273h32.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-32.4z" fill="#ff9a5c"/>
+<text x="684.4" y="287" font-size="14" fill="#f7efe9">273</text>
+<path d="M640 323h42.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-42.0z" fill="#ff9a5c"/>
+<text x="694" y="337" font-size="14" fill="#f7efe9">345</text>
+<path d="M640 373h66.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-66.0z" fill="#ff9a5c"/>
+<text x="718" y="387" font-size="14" fill="#f7efe9">525</text>
+<path d="M640 423h146.0q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-146.0z" fill="#ffd9bf"/>
+<text x="798" y="437" font-size="14" fill="#f7efe9">1,125</text>
+<path d="M640 114V450" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="130" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">scout</text>
+<text x="28" y="148" font-size="13" fill="#c2b2a6">Haiku 5.5 low</text>
+<text x="28" y="180" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reader</text>
+<text x="28" y="198" font-size="13" fill="#c2b2a6">Sonnet 5.6 low</text>
+<text x="28" y="230" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer, reviewer-lite</text>
+<text x="28" y="248" font-size="13" fill="#c2b2a6">Sonnet 5.6 medium</text>
+<text x="28" y="280" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard, reviewer</text>
+<text x="28" y="298" font-size="13" fill="#c2b2a6">Opus 5.6 medium</text>
+<text x="28" y="330" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text>
+<text x="28" y="348" font-size="13" fill="#c2b2a6">Opus 5.6 high</text>
+<text x="28" y="380" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer (Critical)</text>
+<text x="28" y="398" font-size="13" fill="#c2b2a6">Opus 5.6 xhigh</text>
+<text x="28" y="430" font-size="13" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">critical</text>
+<text x="28" y="448" font-size="13" fill="#c2b2a6">Fable 5.2 high · 마지막 승급 때만</text>
+<text x="28" y="488" font-size="12" fill="#c2b2a6">Artificial Analysis 지능 지수 작업 하나 기준, API 정가 (2026-12-23). 내 작업의 청구액은 아니에요.</text>
+</svg>

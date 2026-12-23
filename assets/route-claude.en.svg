@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 574" width="880" height="574" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">Where a request goes: Claude Code</title>
+<desc id="b">Fix this typo &gt; Easy; Find every use of the retry limit &gt; Find; Pull the errors out of this log &gt; Read; Add a coupon field, tests exist &gt; Standard; Find last month&#x27;s quote in my mail &gt; Mail and web; It hangs sometimes, no idea why &gt; Hard; Migrate the database schema &gt; Architecture; Review the payment deploy &gt; Critical review</desc>
+<rect x="0.5" y="0.5" width="879" height="573" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">Where a request goes: Claude Code</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">The brighter the line, the more expensive the model. The effort is on the right.</text>
+<path d="M500 526C545 526 545 484 588 484" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 526C545 526 545 484 588 484" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 470C545 470 545 454 588 454" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 470C545 470 545 454 588 454" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 414C545 414 545 424 588 424" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 414C545 414 545 424 588 424" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 358C545 358 545 346 588 346" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 358C545 358 545 346 588 346" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 302C545 302 545 316 588 316" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 302C545 302 545 316 588 316" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 246C545 246 545 286 588 286" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 246C545 246 545 286 588 286" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 190C545 190 545 208 588 208" fill="none" stroke="#a85a2a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 190C545 190 545 208 588 208" fill="none" stroke="#a85a2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 134C545 134 545 132 588 132" fill="none" stroke="#8d7d72" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M500 134C545 134 545 132 588 132" fill="none" stroke="#8d7d72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="102" font-size="13" fill="#c2b2a6">What you type</text>
+<text x="436" y="102" font-size="13" fill="#c2b2a6" text-anchor="middle">Kind and difficulty</text>
+<text x="590" y="102" font-size="13" fill="#c2b2a6">Agent and reasoning effort</text>
+<rect x="372" y="112" width="128" height="436" rx="14" fill="#241a14" stroke="#4a392e"/>
+<rect x="590" y="112" width="262" height="40" rx="10" fill="#241a14" stroke="#4a392e"/>
+<text x="606" y="137" font-size="14" fill="#f7efe9">The main session does it</text>
+<rect x="590" y="166" width="262" height="64" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="176" width="4" height="44" rx="2" fill="#a85a2a"/>
+<text x="606" y="189" font-size="14" fill="#f7efe9" font-weight="700">Haiku 5.5</text>
+<text x="606" y="213" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">scout</text><text x="838" y="213" font-size="14" fill="#c2b2a6" text-anchor="end">low</text>
+<rect x="590" y="244" width="262" height="124" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="254" width="4" height="104" rx="2" fill="#d9682a"/>
+<text x="606" y="267" font-size="14" fill="#f7efe9" font-weight="700">Sonnet 5.6</text>
+<text x="606" y="291" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reader</text><text x="838" y="291" font-size="14" fill="#c2b2a6" text-anchor="end">low</text>
+<text x="606" y="321" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer</text><text x="838" y="321" font-size="14" fill="#c2b2a6" text-anchor="end">medium</text>
+<text x="606" y="351" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">extractor</text><text x="838" y="351" font-size="14" fill="#c2b2a6" text-anchor="end">medium</text>
+<rect x="590" y="382" width="262" height="124" rx="10" fill="#241a14" stroke="#4a392e"/><rect x="590" y="392" width="4" height="104" rx="2" fill="#ff9a5c"/>
+<text x="606" y="405" font-size="14" fill="#f7efe9" font-weight="700">Opus 5.6</text>
+<text x="606" y="429" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text><text x="838" y="429" font-size="14" fill="#c2b2a6" text-anchor="end">medium</text>
+<text x="606" y="459" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text><text x="838" y="459" font-size="14" fill="#c2b2a6" text-anchor="end">high</text>
+<text x="606" y="489" font-size="14" fill="#f7efe9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer</text><text x="838" y="489" font-size="14" fill="#c2b2a6" text-anchor="end">xhigh</text>
+<path d="M334 134H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="114" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="139" font-size="14" fill="#f7efe9">Fix this typo</text>
+<text x="436" y="139" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Easy</text>
+<path d="M334 190H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="170" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="195" font-size="14" fill="#f7efe9">Find every use of the retry limit</text>
+<text x="436" y="195" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Find</text>
+<path d="M334 246H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="226" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="251" font-size="14" fill="#f7efe9">Pull the errors out of this log</text>
+<text x="436" y="251" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Read</text>
+<path d="M334 302H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="282" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="307" font-size="14" fill="#f7efe9">Add a coupon field, tests exist</text>
+<text x="436" y="307" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Standard</text>
+<path d="M334 358H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="338" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="363" font-size="14" fill="#f7efe9">Find last month's quote in my mail</text>
+<text x="436" y="363" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Mail and web</text>
+<path d="M334 414H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="394" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="419" font-size="14" fill="#f7efe9">It hangs sometimes, no idea why</text>
+<text x="436" y="419" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Hard</text>
+<path d="M334 470H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="450" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="475" font-size="14" fill="#f7efe9">Migrate the database schema</text>
+<text x="436" y="475" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Architecture</text>
+<path d="M334 526H372" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="28" y="506" width="306" height="40" rx="20" fill="#241a14" stroke="#4a392e"/><text x="46" y="531" font-size="14" fill="#f7efe9">Review the payment deploy</text>
+<text x="436" y="531" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Critical review</text>
+</svg>
