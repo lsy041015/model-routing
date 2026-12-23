@@ -17,7 +17,7 @@ Main session: `gpt-6.2-sol` medium (`model` / `model_reasoning_effort` in config
 
 ## Subagent routing
 
-Pick the row by task type and the column by the hardest signal present. Roles: `agents/*.toml` in this plugin, installed by `install.sh` and registered under `[agents]` in config.toml. Evidence: `routing/gpt_rows.json` (Artificial Analysis; refresh: `python3 -I scripts/refresh.py`). Each coding tier is the cheapest variant at or above a quality floor (`python3 -I scripts/refresh.py --pick`): Standard Terminal-Bench >= 0.40, Hard >= 0.50, Architecture Intelligence Index >= 54, Critical Terminal-Bench >= 0.59; never `max`.
+Pick the row by task type and the column by the hardest signal present. Roles: `agents/*.toml` in this plugin, installed by `install.sh` and registered under `[agents]` in config.toml. Evidence: `routing/gpt_rows.json` (Artificial Analysis; refresh: `python3 -I scripts/refresh.py`). Each coding tier is the cheapest variant at or above a quality floor (`python3 -I scripts/refresh.py --pick`): Standard Terminal-Bench >= 0.40, Hard >= 0.50, Architecture Intelligence Index >= 50, Critical Terminal-Bench >= 0.62; never `max`.
 
 Difficulty, hardest signal wins:
 - Easy: 1-2 files, mechanical (rename, config, boilerplate, docs), or one obvious answer.
@@ -39,14 +39,14 @@ Difficulty, hardest signal wins:
 
 Visual output: benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight. Hard at minimum on the Hard-tier role, never terra. The worker renders the result (screenshot, render, exported drawing), looks at the image and reports the path; main opens the image itself. Fabrication CAD goes to the Hardware profile and is checked with a dimension table in numbers.
 
-Models: terra = `gpt-6.1-terra`, sol = `gpt-6.2-sol`, astra = `gpt-6.2-astra`. Why (AA Intelligence Index / Terminal-Bench / cost per task):
-- terra low: $0.07, 69 s, hallucination 0.42. Cheapest usable lookup; `gpt-6-luna` is cheaper but Terminal-Bench 0-0.13 and hallucination 0.79-0.85.
-- terra high: 42.4 / 0.419 / $0.26, hallucination 0.37, the lowest among the variants a role uses. Text extraction, and the cheapest variant over the Standard floor.
-- sol medium: 52.7 / 0.561 / $0.41, AutomationBench 0.70: best tool-workflow value and the cheapest over the Hard floor.
-- sol high: 54.9 / 0.586 / $0.56, the cheapest over the Architecture floor (about a quarter of astra high's cost) and the next step for a stuck Hard task. sol xhigh (55.7 / 0.561 / $0.65) costs more for a lower Terminal-Bench, so no role uses it.
-- astra high: 60.1 / 0.601 / $2.07, the cheapest over the Critical floor. astra xhigh: 61.6 / 0.641 / $2.52, the top Terminal-Bench score. Escalation only.
-- Never `max` or `ultra` unless the user names it: astra max = xhigh on Terminal-Bench (0.641) for +59% cost and +76% time; ultra has no AA data.
-- Dominated in `gpt_rows.json`, never route to: every `gpt-6-astra` effort, `gpt-6.1-sol` high and up, `gpt-6-sol` max (all beaten by 6.2 variants), `gpt-6.1-terra` xhigh and max, `gpt-6-luna` high and up. `gpt-6.1-sol` low and medium are not dominated but no tier picks them (medium: 0.480 at $0.36, while terra high clears the Standard floor at $0.26). `gpt-5.6-*` is not tracked.
+Models: terra = `gpt-6.1-terra`, sol = `gpt-6.2-sol`, astra = `gpt-6.3-astra` (Codex CLI 0.177.0 or later). Why (AA Intelligence Index v5.1 / Terminal-Bench 4.1 / cost per task):
+- terra low: $0.08, 98 s, hallucination 0.42. Cheapest usable lookup; `gpt-6-luna` low and medium are cheaper but score 0-0.03 on Terminal-Bench with hallucination 0.85.
+- terra high: 37.9 / 0.429 / $0.31, hallucination 0.37, the lowest among the variants a role uses. Text extraction, and the cheapest variant over the Standard floor.
+- sol medium: 47.9 / 0.535 / $0.47, AutomationBench 0.65: best tool-workflow score under $0.60 and the cheapest over the Hard floor.
+- sol high: 51.1 / 0.581 / $0.65, the cheapest over the Architecture floor (about a quarter of astra high's cost) and the next step for a stuck Hard task. sol xhigh (51.8 / 0.551 / $0.73) costs more for a lower Terminal-Bench, so no role uses it.
+- astra high: 57.6 / 0.641 / $2.39, the cheapest over the Critical floor. astra medium (53.7 / 0.606 / $1.21) is half the price but scores below `gpt-6.2-astra` high (0.621), the Critical pick before it. astra xhigh: 58.9 / 0.667 / $3.37, the top Terminal-Bench score. Escalation only.
+- Never `max`, `ultra` or `persistent` unless the user names it: astra max scores no higher than xhigh on Terminal-Bench (0.662) for 2.4x the cost and 2.2x the time; AA has no cost for persistent and no data for ultra.
+- Never route to: `gpt-6.1-terra` max and `gpt-6-luna` high and up (dominated in `gpt_rows.json`), or `gpt-6.2-astra` (except as the stand-in for astra while your Codex does not offer 6.3), `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` (AA no longer publishes their index or cost, so they cannot be ranked; the rows stay to price older logs). `gpt-5.6-*` is not tracked.
 
 Delegating a code change:
 - Before: settle goal, success criteria, non-goals, allowed files, and runnable check commands; put all in the brief. No runnable check, no delegation.

@@ -25,7 +25,7 @@
   model, the opposite of this routing. Measure before adopting.
 - **No Fable access**: do not edit agent files in the plugin cache (updates
   overwrite them). Add one line to `~/.claude/CLAUDE.md`:
-  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.`
+  `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.`
 
 ## Advisor tool (beta)
 

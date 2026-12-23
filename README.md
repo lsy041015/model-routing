@@ -42,8 +42,8 @@
 리뷰를 보내지 않아요.
 
 Standard부터 Critical까지는 품질 하한을 넘는 변형 중 가장 싼 것을 골라요. Claude 하한은 Standard가
-Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이 Terminal-Bench 0.67이에요. Codex는 저장된
-숫자가 이전 지수 기준이라 0.40, 0.50, 54, 0.59를 그대로 써요. 값이 같으면 빠른 쪽을 고르고,
+Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이 Terminal-Bench 0.67이에요. Codex는
+0.40, 0.50, 지능 지수 50, 0.62예요. 값이 같으면 빠른 쪽을 고르고,
 `max`는 고르지 않아요. `scripts/refresh.py --pick`을 돌리면 저장된 숫자로 다시 계산해요.
 
 ### Hardware 프로필 (기본은 꺼져 있어요)
@@ -116,8 +116,8 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
   마지막 확인인 Critical·Hardware 리뷰만 xhigh에서 시작해요.
 - Architecture는 Opus high에 보내요. Fable medium보다 지능 지수가 높고(61.2 vs 53.5) 작업당 비용은 절반이에요
   ($2.20 vs $4.61).
-- Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.419, $0.26)로 내려가요. Hard는 sol medium,
-  Architecture는 sol high(지능 지수 54.9, $0.56), Critical은 astra high예요. Hard가 막히면 sol high로 올려요.
+- Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.429, $0.31)로 내려가요. Hard는 sol medium,
+  Architecture는 sol high(지능 지수 51.1, $0.65), Critical은 astra high(Terminal-Bench 0.641, $2.39)예요. Hard가 막히면 sol high로 올려요.
 - 읽기는 Sonnet low에 보내요. Haiku high보다 3배 빠르고(158초 vs 481초) 환각률은 조금 높아요(0.417 vs 0.389).
   Codex는 환각률이 낮은 terra high(0.370)를 써요.
 - Critical은 변경이 운영에 닿는 경우만이에요. 장비 제어는 Hardware 프로필로 따로 뺐어요. 장비를 다루지 않는
@@ -168,9 +168,9 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 | `reviewer` | gpt-6.2-sol | medium | read-only | Hard 리뷰 |
 | `implementer-high` | gpt-6.2-sol | high | workspace-write | Architecture 수정 (첫 선택), 막힌 Hard 수정 |
 | `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture 리뷰 (첫 선택), 막힌 Hard 리뷰. 또 막히면 `reviewer-critical` |
-| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical·Hardware 구현 첫 선택, `implementer-high`가 두 번 실패한 뒤 승급. 리뷰는 안 해요 |
-| `reviewer-critical` | gpt-6.2-astra | high | read-only | Critical·Hardware 리뷰 첫 선택, Hardware 체크리스트, 모든 리뷰 체인의 끝 |
-| `architect` | gpt-6.2-astra | xhigh | workspace-write | 구현 승급, `astra-hard`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
+| `astra-hard` | gpt-6.3-astra | high | workspace-write | Critical·Hardware 구현 첫 선택, `implementer-high`가 두 번 실패한 뒤 승급. 리뷰는 안 해요 |
+| `reviewer-critical` | gpt-6.3-astra | high | read-only | Critical·Hardware 리뷰 첫 선택, Hardware 체크리스트, 모든 리뷰 체인의 끝 |
+| `architect` | gpt-6.3-astra | xhigh | workspace-write | 구현 승급, `astra-hard`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | gpt-6.2-sol | medium | - | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## 설치
@@ -192,8 +192,8 @@ Claude Code:
 - 내장 `Explore`를 Haiku로 돌리려면 클론한 폴더의 [`claude/extras/Explore.md`](claude/extras/Explore.md)를
   `~/.claude/agents/Explore.md`로 복사하세요.
 - Fable을 못 쓴다면 플러그인 캐시 안의 파일은 고치지 마세요. 업데이트하면 덮어써져요. 대신 `~/.claude/CLAUDE.md`에
-  아래 한 줄을 넣으세요. Agent 호출의 `model`·`effort` 덮어쓰기로 바뀌어서 업데이트해도 그대로예요.
-  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.`
+  아래 한 줄을 넣으세요. Fable 단계는 Opus xhigh가 이미 실패한 다음이라, 건너뛰고 멈춰서 알려요.
+  `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.`
 - 플러그인의 `SessionStart` 훅이 세션 시작 시 라우팅 규칙을 자동 안내해요. 더 강하게 고정하고 싶을 때만 `~/.claude/CLAUDE.md`에 `Before any Agent call, follow the model-routing skill.` 한 줄을 추가하세요.
 
 Codex CLI:
@@ -212,6 +212,9 @@ Codex 플러그인은 서브에이전트를 등록하지 못해요. 그래서 �
 
 이미 있는 파일은 `--force`를 줄 때만 덮어써요. 이전 버전 역할 파일이 있다면 모델이 바뀌었으니 `--force`로 다시
 까세요. `config.toml`에 넣을 `[agents]` 블록은 화면에 출력만 하고, `config.toml`을 직접 고치지는 않아요.
+`gpt-6.3-astra`는 Codex CLI 0.177.0 이상이 필요해요. `/model` 목록에 아직 없으면 `astra-hard`, `reviewer-critical`,
+`architect` 역할 파일의 `model`만 `gpt-6.2-astra`로 바꿔 쓰세요.
+
 메인 세션은 `gpt-6.2-sol` medium을 추천해요. 규칙을 항상 켜 두려면 `~/.codex/AGENTS.md`에
 `Before spawning a subagent, follow the model-routing skill.` 한 줄을 넣으세요.
 
@@ -277,6 +280,7 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
   부르는 앱에서는 지침으로만 막혀요.
 - `claude/hooks/guard.py`가 `SessionStart` 자동 안내와 `PreToolUse` 가드(`effort: "max"`, 쓰기/읽기 모드 불일치, `reviewer`/`researcher`의 파일·git 변경 셸 명령, 서브에이전트의 `ssh`/`scp`/`cansend`/장비 노드 접근 차단)를 제공하지만 패턴 기반이에요. 장비 웹·API 엔드포인트 호출이나 커스텀 스크립트 경유는 프롬프트 규칙으로 막혀요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
-  내고 멈춰요. 틀린 숫자를 쓰지는 않아요.
+  내고 멈춰요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
+  받아들이려면 `--force`를 주고, 채점 버전이 바뀌었다면 `tiers`의 하한도 다시 맞추세요.
 
 MIT 라이선스.
