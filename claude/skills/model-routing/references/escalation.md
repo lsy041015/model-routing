@@ -46,8 +46,8 @@ Go one step at a time; stop at the first step that works.
      `model: "fable"`, `effort: "high"`.
 3. **End of the chain still failing:** stop and report to the user.
 
-Each tier is the cheapest variant over its quality floor (`scripts/refresh.py
---pick`). Opus xhigh costs about 1.6x high per task for +0.01 Terminal-Bench, so
+Each tier is the cheapest variant over its quality floor (`python3 -I
+"${CLAUDE_PLUGIN_ROOT}/scripts/refresh.py" --pick`). Opus xhigh costs about 1.6x high per task for +0.01 Terminal-Bench, so
 implementations reach it only as an escalation step; Critical and Hardware
 reviews start on it because they are the last check.
 

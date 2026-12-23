@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Documents, slides, spreadsheets and reports at high effort, Sonnet. Use to draft or revise a document, deck, sheet or report from a brief and given sources. Not for code changes.
+description: Draft or revise documents, slides, sheets and reports from a brief and sources, Sonnet high. Not for code.
 model: sonnet
 effort: high
 disallowedTools: NotebookEdit, Agent

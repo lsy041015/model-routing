@@ -20,6 +20,9 @@ Both plugins share one version number.
 
 - `architect`, `implementer-hard`, `critical` and `vision` carry the rules they were missing: production systems, root cause
   first, how much to check, dimension tables for fabricated CAD, critiques without edits.
+- Agent descriptions are about a third of their old length. They sit in the main session's context all the time.
+- Skills, shared rules and READMEs agree on session commands (only the user can run them), work that stays in main, reusing an
+  agent for follow-ups, small visual tweaks, and the 200-word limit, which now covers only lookup and read agents.
 
 ## 0.6.0
 

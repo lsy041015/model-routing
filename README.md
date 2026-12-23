@@ -90,9 +90,12 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 할 수 있는 것:
 
 - 세션 기본값: 작업 하나가 끝나면 `/clear`, 300K 토큰쯤에서 `/compact`를 해요. 하루 넘긴 세션은 쓰지 않아요.
+  이 명령은 사용자만 쓸 수 있어서, 할 때가 되면 에이전트가 한 줄로 알려 줘요. 검색 한두 번이나 이미 열어 둔 파일
+  1-2개 수정은 메인이 직접 해요. 같은 범위의 후속 작업은 새로 띄우지 않고 하던 에이전트에게 이어서 맡겨요.
   파일 3개 이상 훑기, 로그 읽기, 검색은 메인이 직접 하지 않고 `scout`/`reader`에 맡겨요. 서로 독립인 일은
   한 메시지에서 같이 띄워요(읽기 전용 5개, 쓰기 3개까지, 쓰는 쪽은 worktree 따로). 구현이 끝나면 바로 다른
-  에이전트에게 리뷰를 맡겨요. 브리프에는 읽을 파일과 범위를 적고, 결론은 `path:line`으로 200단어 안에 받아요.
+  에이전트에게 리뷰를 맡겨요. 브리프에는 읽을 파일과 범위를 적고, 결론은 `path:line`으로 받아요.
+  탐색·읽기 에이전트의 보고는 200단어 안으로 받아요.
   모델 고르기보다 이쪽이 토큰을 더 많이 아껴 줘요.
 - 작업에 맞는 모델: 탐색은 가장 싼 모델, 범위가 정해진 수정은 중간 모델에 보내요. 원인 불명이나 운영 경로는
   강한 모델이 맡아요. 파일 1-2개짜리 쉬운 일은 위임하지 않고 메인 세션에서 끝내요.
@@ -117,8 +120,7 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 - 숫자는 모두 AA 기준이에요. Claude Opus 5.6 xhigh는 high보다 작업당 1.6배 비싸요($3.48 vs $2.20). 그런데
   Terminal-Bench는 0.01만 높아요(0.687 vs 0.677). 그래서 구현은 high까지 실패했을 때만 xhigh로 올리고,
   마지막 확인인 Critical·Hardware 리뷰만 xhigh에서 시작해요.
-- Architecture는 Opus high에 보내요. Fable medium보다 지능 지수가 높고(61.2 vs 53.5) 작업당 비용은 절반이에요
-  ($2.20 vs $4.61).
+- Architecture는 Opus high에 보내요. 지능 지수 하한 60을 넘는 것 중 가장 싸요(61.2, 작업당 $2.20). Opus medium은 58.9라 조금 모자라요.
 - Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.429, $0.31)로 내려가요. Hard는 sol medium,
   Architecture는 sol high(지능 지수 51.1, $0.65), Critical은 astra high(Terminal-Bench 0.641, $2.39)예요. Hard가 막히면 sol high로 올려요.
 - 읽기는 Sonnet low에 보내요. Haiku high보다 3배 빠르고(158초 vs 481초) 환각률은 조금 높아요(0.417 vs 0.389).
