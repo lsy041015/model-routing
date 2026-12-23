@@ -237,7 +237,7 @@ claude plugin marketplace remove model-routing
 
 | 대상 | 막는 것 |
 |---|---|
-| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, CAN 도구, 시리얼·SPI·I2C 장치 파일 |
+| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, CAN·GPIO·I2C 도구, 실제 CAN 인터페이스 설정, 시리얼·SPI·I2C·GPIO·HID 장치 파일 |
 | `reviewer`, `reviewer-lite`, `researcher` | 파일, git 상태, PR(`gh`), 설치된 패키지, 서비스를 바꾸는 흔한 명령. 읽기, 테스트, 임시 폴더에 만든 복사본 작업은 통과해요. `git push`와 패키지 배포는 복사본에서도 막아요 |
 | 이 플러그인 에이전트 호출 | 수정할 수 있는 에이전트에 리뷰를 맡기거나, 읽기 전용 에이전트에 구현을 맡기는 것. `effort: "max"`는 먼저 물어봐요(답할 사람이 없는 `claude -p`에서는 거절돼요) |
 

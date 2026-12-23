@@ -2,6 +2,25 @@
 
 Both plugins share one version number.
 
+## 0.6.1
+
+### Fixed
+
+- Guard: GPIO and HID device files, GPIO and I2C tools and setting up a real CAN interface (`ip link set can0`) are now
+  blocked in every agent of this plugin. `vcan` stays allowed for simulation.
+- Guard: a brief with `Mode: review` is refused for `writer` too. The missing-check reminder knows `tests`, `vitest`, `jest`,
+  `ctest`, `tsc`, `eslint` and a `Run:` line.
+- `refresh.py`: `--pick` refuses other options, a bad `--track` value stops, and `--track` is stored so the next plain
+  refresh follows the same models. A page that could not be read now needs `--force`.
+- `usage.py`: extra arguments stop instead of being ignored, `before` is printed first, and a `--root` below a folder named
+  `subagents` counts main sessions correctly.
+- The skill calls its scripts through `python3 -I`; run directly they failed with "Permission denied".
+
+### Changed
+
+- `architect`, `implementer-hard`, `critical` and `vision` carry the rules they were missing: production systems, root cause
+  first, how much to check, dimension tables for fabricated CAD, critiques without edits.
+
 ## 0.6.0
 
 Upgrading: Claude Code v2.1.295 or later is now needed. On Codex, run `sh codex/install.sh` again and follow what it prints.

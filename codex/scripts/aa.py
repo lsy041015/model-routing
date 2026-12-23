@@ -21,19 +21,20 @@ def get(url):
 
 
 def fetch(track, prefix):
-    """(records, scale) for every variant of the release slugs in `track` (all starting with `prefix`).
+    """(records, scale, unread pages) for every variant of the release slugs in `track` (all starting with `prefix`).
 
     A page embeds full metrics only for base releases and its own variant, and AA
     redirects some variant pages to the base page, so every base and variant page is read.
     `scale` names the scoring versions; the index one is the version the pages mention most.
     """
     alt = '|'.join(map(re.escape, track))
-    pages, slugs = {}, set(track)
+    pages, slugs, unread = {}, set(track), set()
     for slug in track:
         try:
             pages[slug] = get(BASE + slug)
         except OSError as e:
             print('skip', slug, e)
+            unread.add(slug)
             continue
         slugs |= set(re.findall(r'"slug":"(%s[a-z0-9.-]+)","name":"[^"]*","releaseSlug":"(?:%s)"'
                                 % (re.escape(prefix), alt), pages[slug]))
@@ -42,8 +43,10 @@ def fetch(track, prefix):
     for slug in sorted(slugs - set(pages)):
         try:
             pages[slug] = get(BASE + slug)
+            unread.discard(slug)
         except OSError as e:
             print('skip', slug, e)
+            unread.add(slug)
     dec, recs = json.JSONDecoder(), {}
     for s in pages.values():
         for m in re.finditer(r'\{"id":"[0-9a-f-]{36}","slug":"%s' % re.escape(prefix), s):
@@ -57,7 +60,7 @@ def fetch(track, prefix):
     seen = collections.Counter(v for s in pages.values()
                                for v in re.findall(r'Intelligence Index v(\d+(?:\.\d+)*)', s))
     index = seen.most_common(1)[0][0] if seen else '?'
-    return recs, f'Intelligence Index v{index}, {TERMINAL_BENCH}'
+    return recs, f'Intelligence Index v{index}, {TERMINAL_BENCH}', sorted(unread)
 
 
 def headline(x):
@@ -133,16 +136,18 @@ def check_args(args, known, doc):
     unknown = [a for a in args if a not in known]
     if unknown:
         sys.exit(f'unknown option: {" ".join(unknown)}\n\n{doc.strip()}')
+    if '--pick' in args and len(args) > 1:
+        sys.exit('--pick only reads the stored rows and takes no other option')
 
 
 def refresh(db_path, track, prefix, argv):
     """Fetch, print a table, and write the "models" key of db_path (other keys kept).
 
     --dry-run prints only. Without --force it refuses to drop a stored variant, to empty
-    a stored value, to mix in scores from another scoring version, or to change a tier's pick.
+    a stored value, to skip a page it could not read, to mix in scores from another scoring version, or to change a tier's pick.
     """
     import datetime, os
-    recs, scale = fetch(track, prefix)
+    recs, scale, unread = fetch(track, prefix)
     if not recs:
         sys.exit('no records found; AA page format changed, %s left untouched' % db_path)
     rows = {k: row(o) for k, o in recs.items()}
@@ -161,6 +166,8 @@ def refresh(db_path, track, prefix, argv):
     if unranked:
         print('not ranked, a score, cost or time is missing:', ', '.join(unranked))
     old, problems = db.get('models') or {}, []
+    if unread:
+        problems.append('pages not read, so rows may be missing: ' + ', '.join(unread))
     lost = sorted(set(old) - set(rows))
     if lost:
         problems.append('missing variants: ' + ', '.join(lost))
@@ -190,6 +197,8 @@ def refresh(db_path, track, prefix, argv):
         sys.exit('%s left untouched; fix the scraper, or pass --force to accept the problems above' % db_path)
     db.setdefault('source', {}).update(url=BASE + track[0], scale=scale, fetched=datetime.date.today().isoformat())
     db['models'] = rows
+    if '--track' in argv:  # the next plain refresh must follow the same models
+        db['track'] = list(track)
     for tier, chosen in picks.items():
         tiers[tier]['pick'] = chosen
     _write_json_atomic(db_path, db)

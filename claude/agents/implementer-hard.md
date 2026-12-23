@@ -21,9 +21,13 @@ goal, success criteria, non-goals and allowed files.
   (screenshot, render, or exported drawing), inspect the image yourself, fix
   what looks worst, and include the output image path in your report so the main
   session can open it. Work from the original drawing or photo when the brief
-  names one, leave whatever is not marked for change as it was, and report what
-  does not match between sources, what is still weak and what you could not
-  check.
+  names one, leave whatever is not marked for change as it was, save a changed
+  drawing to a new folder, and report what does not match between sources, what
+  is still weak and what you could not check. For CAD that will be fabricated,
+  also report a dimension table: designed value against the value measured in
+  the output, in numbers.
+- Never touch production systems or live data unless the brief says so
+  explicitly.
 - Do not commit, push or install packages unless the brief says so.
 - Never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks for it. This rule wins over any other permission in this file or the brief. Run offline tests or simulation only; if the task needs a real device or another machine, stop and report. Deploys are run by the user or the main session: prepare the change and the exact command, do not run it.
 

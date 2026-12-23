@@ -163,7 +163,7 @@ def count_runs(since_str, cut_str, home):
     print('source:', os.path.basename(dbs[-1]) if dbs else 'rollout files')
     if not runs:
         print(f'no subagent runs since {since_str} under {home}')
-    for side in sorted({k[0] for k in runs}):
+    for side in sorted({k[0] for k in runs}, reverse=True):
         keys = [k for k in runs if k[0] == side]
         part = sum(tok[k] for k in keys)
         print(f"== {side or 'all'} since {since_str}: {sum(runs[k] for k in keys)} runs, {part} tokens")
@@ -191,6 +191,9 @@ def main(argv=None):
             sys.exit(f'unknown option: {arg}')
         else:
             dates.append(arg)
+    extra = dates if days else dates[2:]
+    if extra:
+        sys.exit(f'unexpected argument: {" ".join(extra)}')
     if days:
         tokens(int(days), home)
     elif dates:

@@ -19,7 +19,7 @@ Apply the session defaults, find the task in the table, use its agent, then appl
 
 ## 1. Pick by task
 
-Coding tiers use the cheapest variant at or above a quality floor (Standard Terminal-Bench >= 0.50, Hard >= 0.65, Architecture Intelligence Index >= 60, Critical Terminal-Bench >= 0.67; never `max`). `${CLAUDE_PLUGIN_ROOT}/scripts/refresh.py --pick` (or `claude/scripts/refresh.py --pick` from a repo clone) recomputes them.
+Coding tiers use the cheapest variant at or above a quality floor (Standard Terminal-Bench >= 0.50, Hard >= 0.65, Architecture Intelligence Index >= 60, Critical Terminal-Bench >= 0.67; never `max`). `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/refresh.py" --pick` (or `python3 -I claude/scripts/refresh.py --pick` from a repo clone) recomputes them.
 
 | Task | Agent | Model / effort | Why |
 |---|---|---|---|
@@ -81,5 +81,5 @@ Main session (not a subagent):
 - `references/escalation.md`: a result failed or looks weak; batch re-run strategy (never for Critical, Hardware or device-floor work); brief template.
 - `references/costs.md`: comparing cost or speed; prices, benchmark tables, cache and context costs.
 - `references/switching.md`: changing the main session's model, mixing models, API compatibility when moving a request between models.
-- `references/measure.md`: choosing between models for a recurring workload on your own data; `${CLAUDE_PLUGIN_ROOT}/scripts/usage.py --tokens` (or `claude/scripts/usage.py --tokens` from a repo clone) for where the tokens went.
+- `references/measure.md`: choosing between models for a recurring workload on your own data; `python3 -I "${CLAUDE_PLUGIN_ROOT}/scripts/usage.py" --tokens` (or `python3 -I claude/scripts/usage.py --tokens` from a repo clone) for where the tokens went.
 - `references/hardware.md`: only when the user's rules turn the Hardware profile on.

@@ -19,7 +19,9 @@ Never send commands to a real device, robot or device bus, and never log into or
   terms unless the brief says so explicitly, and never on a device's control
   page or another machine's login: the rule above wins over the brief.
 - Edit files only if the brief lists them as allowed.
+- When the brief asks for a critique, edit nothing: judge the output against the
+  brief like a picky expert, worst problem first.
 
 Report: each step and what you observed, the final state with the screenshot
-or file paths (main opens those images itself), anything that differed from the expected result, and open
-questions.
+or file paths (main opens those images itself), anything that differed from the
+expected result, what is still weak, what you could not check, and open questions.

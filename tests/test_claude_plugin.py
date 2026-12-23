@@ -181,7 +181,8 @@ class TestRefresh(unittest.TestCase):
         self.recs = {f'claude-a-{e}': {**self.REC, 'effort': {'slug': e}} for e in ('low', 'medium')}
         self.scale = 'Index v1'
         self.addCleanup(setattr, aa, 'fetch', self.real_fetch)
-        aa.fetch = lambda track, prefix: (self.recs, self.scale)
+        self.unread = []
+        aa.fetch = lambda track, prefix: (self.recs, self.scale, self.unread)
         self.assertIsNone(self.run_refresh())
 
     def run_refresh(self, *argv):
@@ -254,8 +255,25 @@ class TestRefresh(unittest.TestCase):
         page = f'{rec} Intelligence Index v5.0.2 → v5.1. ' + 'Intelligence Index v5.1. ' * 2
         self.addCleanup(setattr, aa, 'get', aa.get)
         aa.get = lambda url: page
-        recs, scale = self.real_fetch(('claude-a',), 'claude-')
-        self.assertEqual((list(recs), scale), (['claude-a'], 'Intelligence Index v5.1, Terminal-Bench 4.1'))
+        recs, scale, unread = self.real_fetch(('claude-a',), 'claude-')
+        self.assertEqual((list(recs), scale, unread), (['claude-a'], 'Intelligence Index v5.1, Terminal-Bench 4.1', []))
+
+    def test_refuses_an_unread_page(self):
+        self.unread = ['claude-a-high']
+        self.assertIn('left untouched', self.run_refresh() or '')
+        self.assertIn('pages not read, so rows may be missing: claude-a-high', self.out.getvalue())
+
+        def get(url):
+            if url.endswith('claude-b'):
+                raise OSError('gone')
+            return ''
+        with mock.patch.object(aa, 'get', get), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.real_fetch(('claude-a', 'claude-b'), 'claude-')[2], ['claude-b'])
+
+    def test_track_is_stored_only_when_given(self):
+        self.assertNotIn('track', self.stored())
+        self.assertIsNone(self.run_refresh('--track', 'claude-a'))
+        self.assertEqual(self.stored()['track'], ['claude-a'])
 
     def test_pick_skips_max_persistent_and_unranked(self):
         rows = {e: {'effort': e, 'cost_per_task': c, 'sec_per_task': 1, 'terminal_bench': 0.9}
@@ -284,7 +302,7 @@ class TestRefresh(unittest.TestCase):
             with open(path, encoding='utf-8') as f:
                 before = f.read()
             for args in (['--dryrun'], ['dry-run'], ['--dry-run', '--forse'], ['--pick', '--track=claude-a'],
-                         ['--track', 'claude-a', 'claude-b']):
+                         ['--track', 'claude-a', 'claude-b'], ['--track', 'claude-a', 'claude-a'], ['--track', '--bogus']):
                 code, _, err = run(*args)
                 self.assertEqual(code, 1, args)
                 self.assertTrue(err.startswith('unknown option: '), (args, err))
@@ -292,6 +310,10 @@ class TestRefresh(unittest.TestCase):
                 code, out, _ = run(*args)
                 self.assertEqual((code, 'Usage: ' in out), (0, True), args)
             self.assertEqual(run('--pick')[0], 0)
+            self.assertIn('takes no other option', run('--pick', '--dry-run')[2])
+            if plugin == CLAUDE_DIR:
+                self.assertIn('takes no other option', run('--pick', '--track', 'claude-a')[2])
+                self.assertIn('--track needs', run('--track', '--dry-run')[2])
             known = ['--dry-run', '--force'] + (['--track', 'claude-a'] if plugin == CLAUDE_DIR else [])
             self.assertNotIn('unknown option', run(*known)[2])
             with open(path, encoding='utf-8') as f:
@@ -336,6 +358,7 @@ class TestUsageScript(unittest.TestCase):
             out = buf.getvalue()
             # Each section must show 100.0% for its single entry (not 25% / 75% of combined total)
             self.assertEqual(out.count('100.0%'), 2, out)
+            self.assertLess(out.index('== before'), out.index('== after'))
             # Effort must be 'high' (not falsely matched 'low' from user text)
             self.assertIn('implementer-hard  claude-opus-5-5  high', out)
             # Corrupted meta falls back to '?' and both id-less messages are summed (200 + 100 = 300)
@@ -379,6 +402,7 @@ class TestUsageScript(unittest.TestCase):
         call = {'timestamp': now, 'type': 'assistant', 'message': {'id': 'm1', 'model': 'claude-opus-5-6', 'usage': {'input_tokens': 1000000}}}
         error = {'timestamp': now, 'type': 'assistant', 'message': {'id': 'e1', 'model': '<synthetic>', 'usage': {'input_tokens': 0}}}
         with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.join(tmp, 'subagents')    # a folder of that name above the root changes nothing
             os.makedirs(os.path.join(tmp, 'projects', 'p1'))
             for name, items in (('s1', [call, error, ['"usage"']]), ('fork', [call])):  # a fork repeats the same message
                 with open(os.path.join(tmp, 'projects', 'p1', name + '.jsonl'), 'w', encoding='utf-8') as f:
@@ -388,12 +412,16 @@ class TestUsageScript(unittest.TestCase):
                 usage.main(['--tokens'])
         self.assertIn('est. API cost $4.00', buf.getvalue())
         self.assertNotIn('unpriced', buf.getvalue())
+        self.assertRegex(buf.getvalue(), r'(?m)^main +1 ')
 
     def test_invalid_tokens_arg_exits(self):
         with self.assertRaises(SystemExit):
             usage.main(['--tokens', '-5'])
         with self.assertRaises(SystemExit):
             usage.main(['--tokens', 'abc'])
+        for args in (['--tokens', '7', 'x'], ['2026-12-01', '--tokens'], ['2026-12-01', '2026-12-02', 'x']):
+            with self.assertRaisesRegex(SystemExit, 'unexpected argument'):
+                usage.main(args)
 
 
 # What a reviewer may run: reads, tests, and work on a copy in the temp folder.
@@ -481,6 +509,8 @@ REMOTE_BLOCKED = (
     "python3 - <<E\nopen('/dev/ttyUSB0')\nE", 'cat <<E\n$(ssh h ls)\nE', '/usr/bin/ssh h', 'ssh.exe h', '`ssh h`', 'a && (b; ssh h)',
     'screen /dev/ttyUSB0 115200', 'minicom -D /dev/serial/by-id/usb-1', 'cat /dev/tty.usbserial-10', 'cat /dev/cu.usbmodem1',
     'case "$(ssh host uname)" in Linux) echo a;; esac', 'expect -c "spawn ssh host"', 'sudo --user x ssh host', 'while read l; do ssh $l; done < hosts', 'sh <<E\nssh h ls\nE', 'rtk proxy ssh h ls', 'uv run ssh h', 'direnv exec . ssh h',
+    'cat /dev/gpiochip0', 'cat /dev/hidraw0', 'gpioset gpiochip0 1=1', 'i2cset -y 1 0x40 0 1', 'ip link set can0 up',
+    'sudo ip link set dev can0 type can bitrate 500000', 'ifconfig can0 up',
 )
 REMOTE_ALLOWED = (
     'pytest tests/', 'git commit -m "Fix ssh key parsing"', 'gh pr create --title a --body "use ssh > telnet; ssh h"',
@@ -488,6 +518,7 @@ REMOTE_ALLOWED = (
     "cat > doc.md <<'E'\nssh host\nscp a b:c\nE", "git commit -F - <<E\nssh h: it's fixed\nE", 'rm -rf build && npm install',
     'cat docs/dev/serial.md', 'python3 scripts/ssh/run.py', "cat > t.py <<'E'\np='/dev/ttyUSB0'\nE", 'rg -n /dev/ttyUSB0 src/', 'npm run ssh',
     'git commit -m "$(cat <<\'E\'\nFix ssh h ls; it\'s (ok\nE\n)"', 'sed -i "s#/dev/ttyUSB0#/dev/x#" f.py', 'uv run pytest tests/ssh',
+    'ip link set vcan0 up', 'ip -d link show can0', 'ip addr', 'ifconfig can0',
 )
 
 
@@ -516,6 +547,11 @@ class TestGuardHook(unittest.TestCase):
     def test_blocks_mode_mismatch_and_nudges_missing_check(self):
         for agent, prompt, want in (
             ('architect', 'Goal: review\nMode: review (no edits)', 'deny'),
+            ('writer', 'Mode: review', 'deny'),
+            ('vision', 'Mode: review', None),    # it critiques visual output
+            ('implementer', 'Goal: x\nRun: make', None),
+            ('implementer', 'Goal: x, then vitest', None),
+            ('implementer', 'Goal: make the title red', 'context'),
             ('scout', 'Goal: edit file\nMode: implement', 'deny'),
             ('implementer', 'Goal: fix bug in foo.py', 'context'),
             ('implementer', 'Goal: fix bug\nChecks: pytest tests/', None),

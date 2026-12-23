@@ -34,13 +34,15 @@ SHELL_TOOLS = {'Bash', 'PowerShell', 'Monitor', 'mcp__terminal__run_in_terminal'
 
 MODE_REVIEW_RE = re.compile(r'(?im)^\s*mode\s*:\s*review\b')
 MODE_IMPLEMENT_RE = re.compile(r'(?im)^\s*mode\s*:\s*implement\b')
-CHECK_HINT_RE = re.compile(r'(?i)\b(checks?|test|pytest|unittest|verify|build|lint|mypy|ruff|cargo\s+test|npm\s+test|go\s+test)\b')
+CHECK_HINT_RE = re.compile(r'(?i)\b(checks?|tests?|pytest|unittest|vitest|jest|ctest|verify|build|lint|eslint|tsc|mypy|ruff)\b|\brun\s*:\s*\S')
 
 # --- what a command is ---
 REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'ssh-copy-id',
           'enter-pssession', 'new-pssession', 'invoke-command'}
-CAN_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'slcand'}
-DEVICE = re.compile(r'(?<![\w.-])/dev/(?:ttyUSB|ttyACM|ttyAMA|ttyS\d|ttyTHS|spidev|i2c-|can\d|serial|tty\.|cu\.)')
+BUS_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'slcand', 'gpioset', 'gpioget', 'gpiomon',
+             'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer'}
+CAN_INTERFACE = re.compile(r'(?:sl)?can\d+$')  # vcan is virtual: simulation only
+DEVICE = re.compile(r'(?<![\w.-])/dev/(?:ttyUSB|ttyACM|ttyAMA|ttyS\d|ttyTHS|spidev|i2c-|gpiochip|hidraw|can\d|serial|tty\.|cu\.)')
 MENTIONS = {'echo', 'printf', 'git', 'gh', 'glab', 'ls', 'stat', 'test', '[', '[['}  # only name a device, never open it
 PATTERN_FIRST = {'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'sed', 'awk', 'gawk', 'mawk', 'jq'}  # first operand is text
 
@@ -549,8 +551,10 @@ class _Shell:
         operands = [a for a in args if not a.startswith('-')]
         if name == 'rsync' and any(re.match(r'[^/]*:', a) for a in operands):
             return 'remote', 'remote rsync'
-        if name in CAN_TOOLS:
-            return 'remote', 'CAN bus utility'
+        if name in BUS_TOOLS:
+            return 'remote', 'CAN/GPIO/I2C bus utility'
+        if (name == 'ip' and 'set' in operands or name == 'ifconfig' and len(operands) > 1) and any(map(CAN_INTERFACE.match, operands)):
+            return 'remote', 'CAN interface setup'
         if name in MENTIONS:
             return None
         if name in PATTERN_FIRST:
@@ -735,7 +739,7 @@ def evaluate(payload):
             return None, None
         prompt = inp.get('prompt') or ''
         if isinstance(prompt, str):
-            if agent in WRITE_AGENTS and MODE_REVIEW_RE.search(prompt):
+            if agent in WRITE_AGENTS | {'writer'} and MODE_REVIEW_RE.search(prompt):
                 return 'deny', (
                     f'model-routing: reviews never go to write-capable agent "{agent}". '
                     'Use read-only reviewer (or reviewer-lite for Standard; reviewer with effort="high" for Architecture).'
