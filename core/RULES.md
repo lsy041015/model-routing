@@ -8,11 +8,13 @@ and escalation order are the same everywhere.
 
 These save more than any model choice.
 
-- `/clear` after each finished task; `/compact` at about 300K tokens; never keep one session past a day.
+- A new session (`/clear`) after each finished task, `/compact` at about 300K tokens, no session past a day. These are user commands: the agent says in one line when it is time.
+- Main keeps what costs less than a handoff: a single targeted lookup (1-2 searches or reads), edits to 1-2 files it already has open, and dependent steps on the same files.
+- Follow-ups on the same files or scope go to the agent that already has them (Claude: `SendMessage`; Codex: the same worker), not to a new one.
 - The main session does not do bulk reading: a lookup across 3 or more files, a log or large file, or any search sweep goes to the lookup or read agent. Main keeps the decisions.
 - Independent pieces start in one message so they run at once: at most 5 read-only agents and 3 writing agents at a time; writers that share a repository each get their own worktree.
 - After an implementation, start the review on a different agent right away; main reads the diff and runs the checks.
-- Brief: name the files and the range to read, one job per agent. Ask for the conclusion with `path:line`, at most 200 words.
+- Brief: name the files and the range to read, one job per agent. Ask for the conclusion with `path:line`. From lookup and read agents ask at most 200 words; reviews, plans and implementation reports are as long as their findings need.
 
 ## Tier picks
 

@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Read-only architecture planning, deep research, and scientific or quantitative analysis at high effort, Opus. Use when the output is a design plan, trade-off analysis, or research report with no file edits. Never edits files or reviews code changes (Architecture reviews go to reviewer with effort high; Architecture implementation goes to architect).
+description: Read-only design plans, trade-off analysis, deep research and quantitative analysis, Opus high. No edits, no code reviews.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch

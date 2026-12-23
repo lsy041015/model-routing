@@ -1,6 +1,6 @@
 ---
 name: reviewer-lite
-description: Code review and bug hunt at medium effort, Sonnet. Use for Standard reviews (2-5 files, tests exist) that report findings without editing files. A doubtful result goes to reviewer (Opus medium); Architecture reviews go to reviewer with effort high; Critical reviews to reviewer with effort xhigh. Reviews never go to a write-capable agent. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard.
+description: Standard review or bug hunt (2-5 files, tests exist), Sonnet medium, no edits. Not for device-facing changes.
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Bash

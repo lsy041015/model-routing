@@ -1,6 +1,6 @@
 ---
 name: classifier
-description: High-volume classification at medium effort, Haiku. Use to classify, tag, route or extract fixed fields from many short items (messages, tickets, log lines, rows) into a given schema. Read-only: returns the records in its reply and writes no files.
+description: Classify, tag or extract fixed fields from many short items (messages, tickets, log lines, rows) into a schema, Haiku medium. Read-only; returns records in its reply.
 model: haiku
 effort: medium
 tools: Read, Grep, Glob

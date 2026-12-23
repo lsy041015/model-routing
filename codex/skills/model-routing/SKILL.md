@@ -9,11 +9,12 @@ Main session: `gpt-6.2-sol` medium (`model` / `model_reasoning_effort` in config
 
 ## Session and delegation defaults
 
-- Start a new session after each finished task; compact at about 300K tokens; never keep one session past a day.
+- Starting a new session and `/compact` are up to the user. Tell them in one line at the end of the reply when it is time: a new session after a finished task or a day, `/compact` at about 300K tokens.
+- Main keeps what costs less than a handoff: a single targeted lookup (1-2 searches or reads), edits to 1-2 files it already has open, and dependent steps on the same files.
 - Main does not do bulk reading: a lookup across 3 or more files, a log or large file, or any search sweep goes to `scout` / `reader`. Main keeps the decisions.
 - Independent pieces start in one message so they run at once: at most 5 read-only roles and 3 writing roles at a time (`agents.max_threads = 5`); writers that share a repo each get their own worktree.
 - After an implementation, start the review on a different role right away; main reads the diff and runs the checks.
-- Brief: name the files and range to read, one job per agent. Ask for the conclusion with `path:line`, at most 200 words.
+- Brief: name the files and range to read, one job per agent. Ask for the conclusion with `path:line`. From lookup and read agents ask at most 200 words; reviews, plans and implementation reports are as long as their findings need.
 
 ## Subagent routing
 

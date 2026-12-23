@@ -1,6 +1,6 @@
 ---
 name: implementer-hard
-description: Implementation worker at medium effort, Opus. Use for a hard bounded change delegated with a brief - unknown root cause, distributed or multi-process systems, concurrency, crossing module boundaries, no tests, performance work, a small reversible migration (5 files or fewer), visual output (UI design, 3D modeling, CAD), or any change to what reaches a physical device with the Hardware profile off (the device floor: command values, limits, stop paths, firmware, calibration). After one failed round pass effort high, then xhigh; after two failed xhigh rounds the task goes to critical. First pick for Critical work (production paths such as deploys and payments, security, data-loss risk) and, with the Hardware profile on, Hardware work - pass effort high for those, then xhigh. Architecture goes to architect.
+description: Hard change, Opus medium: unknown cause, multi-process, concurrency, cross-module, no tests, performance, small migration, visual output (UI/3D/CAD), device-floor changes. Pass effort high for Critical and Hardware work.
 model: opus
 effort: medium
 disallowedTools: Agent

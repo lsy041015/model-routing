@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Read-only lookup at low effort, Haiku. Use to find files, symbols, call sites, config values, log lines or dead-code candidates when the task writes nothing.
+description: Read-only lookup, Haiku low: files, symbols, call sites, config values, log lines, dead-code candidates.
 model: haiku
 effort: low
 tools: Read, Grep, Glob

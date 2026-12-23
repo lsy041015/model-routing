@@ -49,8 +49,8 @@ Reading the table:
 - `implementer-hard` / `reviewer` run Opus medium, the cheapest over the Hard
   floor (>= 0.65): 0.662 at $1.62. Opus low (0.646) is just below it.
 - `architect` / `researcher` run Opus high, the cheapest over the Architecture
-  floor (Intelligence Index >= 60): 61.2 at $2.20 and 345 s vs Fable medium 53.5
-  at $4.61 and 515 s.
+  floor (Intelligence Index >= 60): 61.2 at $2.20 and 345 s. Opus medium
+  (58.9) and every Fable effort up to xhigh (59.0) are below it.
 - Critical floor (Terminal-Bench >= 0.67): Opus high 0.677 at $2.20. Opus xhigh
   adds 0.01 for 1.6x the cost, so it is the next step, not the first pick;
   Critical and Hardware reviews still start there. Nothing here measures review

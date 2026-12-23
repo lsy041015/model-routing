@@ -84,10 +84,13 @@ Easy-to-miss boundaries:
 
 What it does:
 
-- **Session defaults** — `/clear` after each task, `/compact` around 300K tokens, no session past a day. The main session doesn't do
+- **Session defaults** — `/clear` after each task, `/compact` around 300K tokens, no session past a day. Only you can run
+  these, so the agent says in one line when it is time. A single lookup or an edit to 1-2 files already open stays in the main session,
+  and follow-ups go to the agent that already has the files. The main session doesn't do
   bulk reading: a sweep over 3+ files, a log, or a search goes to `scout`/`reader`. Independent pieces start in one message (up to
   5 read-only and 3 writing agents, writers in separate worktrees), and a review starts on a different agent right after each
-  implementation. Briefs name the files and range to read; reports are the conclusion with `path:line`, at most 200 words. These save
+  implementation. Briefs name the files and range to read; reports are the conclusion with `path:line`, at most 200 words from lookup and
+  read agents. These save
   more tokens than any model choice.
 - **Pick the model for the task** — lookups go to the cheapest model, scoped changes to the middle one, unknown causes and
   production paths to the strong one. Easy 1-2 file changes are not delegated; the main session just does them.
@@ -110,7 +113,7 @@ A few things I paid attention to:
 
 - Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
   so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
-  goes to Opus high: a higher Intelligence Index than Fable medium (61.2 vs 53.5) at half the cost ($2.20 vs $4.61).
+  goes to Opus high: the cheapest over the Intelligence Index floor of 60 (61.2 at $2.20; Opus medium has 58.9).
 - On Codex the floors move Standard down to terra high (Terminal-Bench 0.429, $0.31), Hard to sol medium, Architecture to sol high
   (Intelligence Index 51.1, $0.65) and Critical to astra high (Terminal-Bench 0.641, $2.39). A stuck Hard task moves to sol high.
 - Reading goes to Sonnet low: 3x faster than Haiku high (158 s vs 481 s) at a slightly higher hallucination rate (0.417 vs 0.389).
