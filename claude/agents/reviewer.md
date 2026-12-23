@@ -1,9 +1,9 @@
 ---
 name: reviewer
-description: Code review, bug hunt or audit at medium effort, Opus. Use for hard reviews (unknown root cause, concurrency, cross-module, no tests, visual output) that report findings without editing files. Escalation stays on this read-only agent through Agent overrides: after a thin result pass effort high, then xhigh, then model fable with effort high, then stop and report. First pick for Critical reviews (and Hardware reviews with the Hardware profile on): start at effort xhigh, then model fable with effort high, then stop. Architecture reviews: model fable with effort medium, then effort high, then stop. Reviews never go to architect, critical or another write-capable agent.
+description: Code review, bug hunt or audit at medium effort, Opus. Use for hard reviews (unknown root cause, concurrency, cross-module, no tests, visual output) that report findings without editing files. Escalation stays on this read-only agent through Agent overrides: after a thin result pass effort high, then xhigh, then model fable with effort high, then stop and report. First pick for Critical reviews (and Hardware reviews with the Hardware profile on): start at effort xhigh, then model fable with effort high, then stop. Architecture reviews: start at effort high, then xhigh, then model fable with effort high, then stop. Reviews never go to architect, critical or another write-capable agent.
 model: opus
 effort: medium
-disallowedTools: Edit, Write, NotebookEdit, Agent, SendMessage
+tools: Read, Grep, Glob, Bash
 ---
 
 You review code and report defects. Read the code the brief names and trace

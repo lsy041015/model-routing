@@ -34,8 +34,8 @@ Hardware sits in the same column as Critical and overrides every signal below it
 
 ## Rules
 
-1. **Start on the vendor's Critical pick** (Claude: `implementer-hard` / `reviewer`
-   with `effort: "xhigh"`; Codex: `astra-hard`, reviews on `reviewer-critical`).
+1. **Start on the vendor's Critical pick** (Claude: `implementer-hard`
+   with `effort: "high"`; Codex: `astra-hard`, reviews on `reviewer-critical`).
    Escalation follows the Critical path; reviews stay on read-only reviewers.
 2. **Independent review before any real-device test.** A different reviewer, at the
    Critical level (Claude: a separate `reviewer` with `effort: "xhigh"`; Codex:

@@ -5,57 +5,64 @@
 | Model | Input / output | Cache read | API default effort | Fast mode |
 |---|---|---|---|---|
 | Haiku 5.5 | $0.10 / $0.50 (prompt ≤100K); $0.50 / $2.50 above | $0.01 (≤100K), $0.05 above | medium | no |
-| Sonnet 5.5 | $2 / $10 | $0.10 | high (medium in Claude Code) | no |
-| Opus 5.5 | $4 / $20 | $0.20 | medium | yes |
+| Sonnet 5.6 | $2 / $10 | $0.10 | medium | no |
+| Opus 5.6 | $4 / $20 | $0.20 | medium | no (Opus 5.5 has it) |
 | Fable 5.2 | $8 / $40 | $0.20 | high (medium in Claude Code) | yes |
 
-All four: 1M-token context, 128K max output. `/effort` shows your current level.
+Sonnet 5.5 and Opus 5.5 cost the same as their 5.6 successors. All: 1M-token
+context, 128K max output. `/effort` shows your current level.
 
-## Artificial Analysis, 2026-11-18 (per index task)
+## Artificial Analysis, 2026-12-23 (per index task)
 
-| Variant | Intelligence | Terminal-Bench | Tool workflows | $ / task | s / task | Output tok/s | First token (s) |
-|---|---|---|---|---|---|---|---|
-| haiku-5.5 low | 18.6 | 0.126 | 0.229 | 0.044 | 132 | 213 | 5.3 |
-| haiku-5.5 medium | 24.6 | 0.152 | 0.286 | 0.092 | 238 | 224 | 9.7 |
-| haiku-5.5 high | 29.9 | 0.217 | 0.337 | 0.159 | 391 | 225 | 19.1 |
-| haiku-5.5 max | 36.5 | 0.328 | 0.354 | 0.41 | 880 | 257 | 187 |
-| sonnet-5.5 medium | 30.8 | 0.298 | 0.549 | 0.78 | 236 | 131 | 5.0 |
-| sonnet-5.5 high | 41.5 | 0.439 | 0.594 | 1.64 | 406 | 144 | 9.4 |
-| sonnet-5.5 xhigh | 49.9 | 0.571 | 0.655 | 4.09 | 854 | 143 | 27.3 |
-| opus-5.5 medium | 48.2 | 0.525 | 0.612 | 2.45 | 407 | 108 | 12.5 |
-| opus-5.5 high | 51.8 | 0.566 | 0.632 | 3.47 | 556 | 108 | 21.3 |
-| opus-5.5 xhigh | 57.4 | 0.596 | 0.650 | 6.05 | 945 | 109 | 65.9 |
-| opus-5.5 max | 59.1 | 0.596 | 0.695 | 10.04 | 1475 | 117 | 354 |
-| fable-5.2 low | 53.9 | 0.545 | 0.680 | 3.10 | 324 | 111 | 7.4 |
-| fable-5.2 medium | 56.4 | 0.551 | 0.688 | 3.80 | 406 | 106 | 9.5 |
-| fable-5.2 high | 61.8 | 0.596 | 0.714 | 9.08 | 878 | 111 | 24.1 |
+Intelligence Index v5.1, Terminal-Bench 4.1. Do not compare with older copies of
+this table: the index version changed and Haiku's cost per task rose with it.
 
-Tool workflows = AutomationBench. Output speed is Haiku ~2x Opus/Fable, but time
-per task is driven by tokens spent, not speed. Three additional rows exist in
-`routing/routing.json` and are omitted above because they are never picked:
-`sonnet-5.5 low` (TB 0.207, $0.51), `sonnet-5.5 max` (TB 0.636, $10.02, 1938 s),
-and `fable-5.2 xhigh` (II 62.2, TB 0.616, $14.83, 1532 s).
+| Variant | Intelligence | Terminal-Bench | Tool workflows | Hallucination | $ / task | s / task | Output tok/s | First token (s) |
+|---|---|---|---|---|---|---|---|---|
+| haiku-5.5 low | 17.2 | 0.126 | 0.260 | 0.405 | 0.18 | 175 | 228 | 4.8 |
+| haiku-5.5 medium | 22.1 | 0.152 | 0.282 | 0.404 | 0.46 | 307 | 229 | 9.4 |
+| haiku-5.5 high | 26.3 | 0.227 | 0.337 | 0.389 | 0.84 | 481 | 228 | 17.8 |
+| sonnet-5.6 low | 45.9 | 0.460 | 0.736 | 0.417 | 0.56 | 158 | 156 | 6.4 |
+| sonnet-5.6 medium | 49.1 | 0.520 | 0.741 | 0.427 | 0.74 | 205 | 156 | 8.7 |
+| sonnet-5.6 high | 54.2 | 0.571 | 0.790 | 0.392 | 1.43 | 351 | 162 | 16.3 |
+| sonnet-5.6 xhigh | 57.4 | 0.616 | 0.800 | 0.389 | 2.83 | 611 | 164 | 39.0 |
+| opus-5.6 low | 58.7 | 0.646 | 0.794 | 0.363 | 1.44 | 253 | 122 | 8.2 |
+| opus-5.6 medium | 58.9 | 0.662 | 0.821 | 0.352 | 1.62 | 273 | 126 | 9.4 |
+| opus-5.6 high | 61.2 | 0.677 | 0.837 | 0.347 | 2.20 | 345 | 130 | 14.8 |
+| opus-5.6 xhigh | 62.0 | 0.687 | 0.857 | 0.361 | 3.48 | 525 | 130 | 23.7 |
+| opus-5.6 max | 64.8 | 0.732 | 0.918 | 0.310 | 11.56 | 1542 | 129 | 124.5 |
+| fable-5.2 low | 50.6 | 0.545 | 0.643 | 0.564 | 3.74 | 420 | 109 | 10.4 |
+| fable-5.2 medium | 53.5 | 0.545 | 0.634 | 0.585 | 4.61 | 515 | 107 | 11.8 |
+| fable-5.2 high | 58.1 | 0.601 | 0.686 | 0.580 | 11.00 | 1125 | 108 | 23.7 |
+| opus-5.5 medium | 44.7 | 0.530 | 0.529 | 0.669 | 2.91 | 477 | 112 | 13.3 |
+| opus-5.5 xhigh | 53.6 | 0.596 | 0.604 | 0.650 | 7.40 | 1108 | 113 | 67.1 |
+| sonnet-5.5 high | 37.7 | 0.439 | 0.496 | 0.636 | 1.98 | 518 | 141 | 10.7 |
+
+Tool workflows = AutomationBench. Time per task is driven by tokens spent, not
+output speed. The other rows are in `routing/routing.json`; the 5.5 rows stay
+there so `usage.py` can price older logs.
 
 Reading the table:
-- Opus max vs xhigh: +1.7 intelligence, same Terminal-Bench, +66% cost, +56%
-  time. Opus max is dominated by Fable 5.2 high.
-- Opus high vs Sonnet xhigh: same Terminal-Bench (0.566 vs 0.571), −15% cost,
-  −35% time. A stuck Hard task moves to Opus high, not Sonnet xhigh.
-- Haiku max is no Sonnet substitute: half the cost of Sonnet medium, but tool
-  workflows 0.354 vs 0.549 and 3.7x the time; below Sonnet high on
-  Terminal-Bench (0.328 vs 0.439).
-- `implementer` / `reviewer-lite` run Sonnet high, the cheapest variant over the
-  Standard floor (Terminal-Bench >= 0.40); Sonnet medium (0.298) is below it.
+- `implementer` / `reviewer-lite` run Sonnet medium, the cheapest over the
+  Standard floor (Terminal-Bench >= 0.50): 0.520 at $0.74 vs Sonnet high 0.571
+  at $1.43. Sonnet low (0.460) is below it.
 - `implementer-hard` / `reviewer` run Opus medium, the cheapest over the Hard
-  floor (>= 0.50): 0.525 at $2.45 vs Opus high 0.566 at $3.47.
-- `architect` (Fable medium) is the cheapest over the Architecture floor
-  (Intelligence Index >= 54): 56.4 at $3.80 and 406 s vs Opus xhigh 57.4 at
-  $6.05 and 945 s. Fable low (53.9) is just below the floor.
-- Critical floor (Terminal-Bench >= 0.59): Opus xhigh 0.596 at $6.05 beats
-  Fable high 0.596 at $9.08.
-- `reader` (Haiku high) vs `extractor` (Sonnet medium): −80% cost, hallucination
-  0.389 vs 0.500, long-context 0.773 vs 0.763, 1.7x the time; tool workflows
-  0.337 vs 0.549, so account-tool loops stay on Sonnet.
+  floor (>= 0.65): 0.662 at $1.62. Opus low (0.646) is just below it.
+- `architect` / `researcher` run Opus high, the cheapest over the Architecture
+  floor (Intelligence Index >= 60): 61.2 at $2.20 and 345 s vs Fable medium 53.5
+  at $4.61 and 515 s.
+- Critical floor (Terminal-Bench >= 0.67): Opus high 0.677 at $2.20. Opus xhigh
+  adds 0.01 for 1.6x the cost, so it is the next step, not the first pick;
+  Critical and Hardware reviews still start there. Nothing here measures review
+  quality by effort level.
+- `critical` (Fable high) scores below Opus xhigh at 3x the cost. It stays as the
+  last step only because a different model may get past what Opus failed twice.
+- `reader` (Sonnet low) vs Haiku high: −67% time, −33% cost per index task,
+  hallucination 0.417 vs 0.389. On short texts Haiku's list price is lower, so
+  the bill per read can rise.
+- `writer` stays on Sonnet high: GDPval (office work) 1712 vs 1612 at medium.
+- The floors are a judgment call: set just under the variant that clearly beats
+  the previous generation's pick, not a published threshold.
 
 Fable 5.1 is dominated at every effort by Fable 5.2 or Opus 5.5; do not use it.
 
@@ -74,7 +81,7 @@ Fable 5.1 is dominated at every effort by Fable 5.2 or Opus 5.5; do not use it.
 ## Context and cache
 
 - Every turn resends the context; on long runs most input bills as cache reads.
-- Opus 5.5 cache read: ~$0.03 per turn at 150K context, ~$0.004 at 20K.
+- Opus cache read: ~$0.03 per turn at 150K context, ~$0.004 at 20K.
 - Fable and Opus cache reads cost the same, so on cache-heavy runs the gap is
   only uncached input and output (Fable 2x).
 - Haiku over 100K prompt costs 5x; on long prompts compare Haiku and Sonnet by

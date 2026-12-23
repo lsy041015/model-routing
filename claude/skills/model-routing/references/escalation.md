@@ -28,28 +28,28 @@ Go one step at a time; stop at the first step that works.
    output); `SendMessage` resumes the same worker and cannot change its model or
    effort.
    Implementations:
-   - Standard: `implementer` (sonnet/high, already at high) → the Hard chain.
+   - Standard: `implementer` (sonnet/medium) → the Hard chain.
    - Hard: `implementer-hard` opus/medium → `effort: high` → `effort: xhigh` →
      after Opus xhigh failed twice: `critical` (fable/high).
-   - Architecture: `architect` (fable/medium) → after two failed rounds:
-     `critical` (fable/high, an effort step on the same model).
-   - Critical / Hardware: `implementer-hard` with `effort: xhigh` → after two
-     failures: `critical` (fable/high).
+   - Architecture: `architect` (opus/high) → `effort: xhigh` → after Opus xhigh
+     failed twice: `critical` (fable/high).
+   - Critical / Hardware: `implementer-hard` with `effort: high` →
+     `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
 
    Reviews never escalate to a write-capable agent (`architect`, `critical`);
    every step stays on the read-only `reviewer` through Agent overrides:
-   - Standard → Hard: `reviewer-lite` (sonnet/high) → `reviewer` opus/medium →
+   - Standard → Hard: `reviewer-lite` (sonnet/medium) → `reviewer` opus/medium →
      `effort: high` → `effort: xhigh` → `model: "fable"`, `effort: "high"`.
    - Critical / Hardware: `reviewer` with `effort: xhigh` → `model: "fable"`,
      `effort: "high"`.
-   - Architecture: `reviewer` with `model: "fable"`, `effort: "medium"` →
-     `effort: "high"`.
+   - Architecture: `reviewer` with `effort: high` → `effort: xhigh` →
+     `model: "fable"`, `effort: "high"`.
 3. **End of the chain still failing:** stop and report to the user.
 
 Each tier is the cheapest variant over its quality floor (`scripts/refresh.py
---pick`). Opus xhigh costs about 1.75x high per task for a small Terminal-Bench
-gain, so it is the Critical first pick; Hard work reaches it only as an
-escalation step after medium and high failed.
+--pick`). Opus xhigh costs about 1.6x high per task for +0.01 Terminal-Bench, so
+implementations reach it only as an escalation step; Critical and Hardware
+reviews start on it because they are the last check.
 
 ## Batches with automatic checks
 

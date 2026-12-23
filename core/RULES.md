@@ -20,18 +20,21 @@ Each coding tier uses the cheapest variant at or above a quality floor (cost per
 task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 `scripts/refresh.py --pick` recomputes the picks from the stored rows.
 
-| Tier | Floor | Claude | Codex |
+Floors are per vendor: Claude rows are scored on Intelligence Index v5.1 and
+Terminal-Bench 4.1, the stored Codex rows on the earlier versions.
+
+| Tier | Floor (Claude; Codex) | Claude | Codex |
 |---|---|---|---|
 | Lookup | cheapest; output easy to check | haiku / low | terra / low |
-| Read | low hallucination; text already at hand | haiku / high | terra / high |
+| Read | text already at hand; output easy to check | sonnet / low | terra / high |
 | Tool loops | mail, chat, drive, many web pages | sonnet / medium | sol / medium |
-| Standard | Terminal-Bench >= 0.40 | sonnet / high | terra / high |
-| Hard | Terminal-Bench >= 0.50 | opus / medium (then high, then xhigh) | sol / medium (then sol / high) |
-| Architecture | Intelligence Index >= 54 | fable / medium | sol / high |
-| Critical | Terminal-Bench >= 0.59 | opus / xhigh | astra / high |
+| Standard | Terminal-Bench >= 0.50; 0.40 | sonnet / medium | terra / high |
+| Hard | Terminal-Bench >= 0.65; 0.50 | opus / medium (then high, then xhigh) | sol / medium (then sol / high) |
+| Architecture | Intelligence Index >= 60; 54 | opus / high | sol / high |
+| Critical | Terminal-Bench >= 0.67; 0.59 | opus / high (reviews: xhigh) | astra / high |
 | Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
 
-Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), `vision` (opus / medium, browser/image-heavy loops and visual checks), and `researcher` (fable / medium, mechanically read-only architecture planning and deep research).
+Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), `vision` (opus / medium, browser/image-heavy loops and visual checks), and `researcher` (opus / high, mechanically read-only architecture planning and deep research).
 
 ## Difficulty (hardest signal wins)
 
@@ -78,13 +81,12 @@ Benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight
   - Reviews never escalate to a write-capable agent: every review step stays on
     a read-only reviewer.
   - Claude implementation, Hard: opus medium -> opus high -> opus xhigh -> after opus xhigh failed twice: fable high (`critical`) -> stop.
-  - Claude implementation, Architecture: fable medium (`architect`) -> after two failed rounds: fable high (`critical`, effort step on the same model) -> stop.
-  - Claude implementation, Critical / Hardware: opus xhigh -> after two failures: fable high (`critical`) -> stop.
-  - Claude reviews: sonnet high (`reviewer-lite`) -> `reviewer` opus medium -> high -> xhigh -> `reviewer` with model fable, effort high -> stop. Critical / Hardware reviews start at `reviewer` xhigh, then fable high, then stop. Architecture reviews: `reviewer` with model fable, effort medium -> effort high -> stop.
+  - Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high -> opus xhigh -> after opus xhigh failed twice: fable high (`critical`) -> stop.
+  - Claude reviews: sonnet medium (`reviewer-lite`) -> `reviewer` opus medium -> high -> xhigh -> `reviewer` with model fable, effort high -> stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh.
   - Codex implementation: terra high -> sol medium -> sol high (also the Architecture pick) -> astra high (`astra-hard`) -> after astra high failed twice: astra xhigh (`architect`) -> stop.
   - Codex implementation, Critical / Hardware: astra high -> after two failures: astra xhigh -> stop.
   - Codex reviews: terra high (`reviewer-lite`) -> sol medium (`reviewer`) -> sol high (`reviewer-high`, also the Architecture review pick) -> astra high (`reviewer-critical`, read-only, also the first pick for Critical and Hardware reviews) -> stop.
-  - Standard work on Claude (sonnet high) moves to the Hard chain.
+  - Standard work on Claude (sonnet medium) moves to the Hard chain.
 - **Batch with automatic checks**: run everything at the low tier, re-run only the failures one tier up. Never for Critical, Hardware or device-floor work; those start on their own tier.
 
 ## Agent safety rule
@@ -100,6 +102,6 @@ exact command).
 
 ## Limits
 
-- Never use `max` (or any effort above the table) unless the user names it: on AA it costs far more with sharp diminishing returns (Opus max matches Opus xhigh on Terminal-Bench at +66% cost; Sonnet max costs 2.45x Sonnet xhigh and runs >30 min/task).
+- Never use `max` (or any effort above the table) unless the user names it: on AA it costs far more with sharp diminishing returns (Opus 5.6 max costs 3.3x Opus xhigh for +0.045 Terminal-Bench; Sonnet 5.6 max costs 2.8x Sonnet xhigh for +0.01).
 - At most 5 read-only and 3 writing agents at once (see Session and delegation defaults). A lead with many cheap workers pays off only when the work exceeds one context window; for one chain of dependent steps, use one agent.
 - Benchmarks (Artificial Analysis) are a proxy. Measure on your own tasks before trusting a tier for a recurring workload (each plugin ships a `usage.py`).

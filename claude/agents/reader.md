@@ -1,8 +1,8 @@
 ---
 name: reader
-description: Text-only fact extraction and summary at high effort, Haiku. Use to pull facts, cases, table rows or a summary from text already reachable without account tools - local files, logs, pasted documents, or a known web page URL. Not for mail, chat or drive searches (that is extractor), not for code changes or judgment calls.
-model: haiku
-effort: high
+description: Text-only fact extraction and summary at low effort, Sonnet. Use to pull facts, cases, table rows or a summary from text already reachable without account tools - local files, logs, pasted documents, or a known web page URL. Not for mail, chat or drive searches (that is extractor), not for code changes or judgment calls.
+model: sonnet
+effort: low
 tools: Read, Grep, Glob, WebFetch
 ---
 

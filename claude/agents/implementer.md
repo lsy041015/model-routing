@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Implementation worker at high effort, Sonnet. Use for one bounded Standard change of 2-5 files with a clear spec and tests, delegated with a brief. Not for visual output (UI design, 3D modeling, CAD); that goes to implementer-hard. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard.
+description: Implementation worker at medium effort, Sonnet. Use for one bounded Standard change of 2-5 files with a clear spec and tests, delegated with a brief. Not for visual output (UI design, 3D modeling, CAD); that goes to implementer-hard. Not for changes to what reaches a physical device (command values, limits, stop paths, firmware, calibration): those are at least Hard.
 model: sonnet
-effort: high
+effort: medium
 disallowedTools: Agent
 ---
 
