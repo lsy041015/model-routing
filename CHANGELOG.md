@@ -2,6 +2,18 @@
 
 Both plugins share one version number.
 
+## 0.6.2
+
+### Added
+
+- `MODEL_ROUTING_GUARD=all` makes the guard cover every subagent, for people who copied the agents to `~/.claude/agents`.
+  Off by default.
+
+### Fixed
+
+- Guard: `patch -i /tmp/a.patch` in a project was allowed in `reviewer`, `reviewer-lite` and `researcher`, because the patch
+  file was taken for the file being changed. So was `pip install` behind Python options, such as `python3 -I -m pip`.
+
 ## 0.6.1
 
 ### Fixed

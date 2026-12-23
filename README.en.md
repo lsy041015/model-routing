@@ -237,6 +237,9 @@ built-in agents, your own agents or other plugins' agents.
 To turn it off, add `{ "env": { "MODEL_ROUTING_GUARD": "off" } }` to `~/.claude/settings.json`. The agents' own instructions still
 tell them not to do these things.
 
+If you copied the agents to `~/.claude/agents`, use `"all"` instead: the guard then checks every subagent, built-in ones and your own
+included, but still never the main session.
+
 Codex CLI:
 
 ```
