@@ -28,6 +28,15 @@ READONLY_BASH_AGENTS = {'reviewer', 'reviewer-lite', 'researcher'}
 # Every tool that takes a shell `command`; keep the PreToolUse matcher in hooks.json in step.
 SHELL_TOOLS = {'Bash', 'Monitor', 'mcp__terminal__run_in_terminal'}
 
+# Commands whose arguments are only search patterns or file names, never run or printed on.
+TEXT_COMMANDS = {'rg', 'grep', 'egrep', 'fgrep', 'cat', 'head', 'tail', 'wc', 'ls'}
+GIT_TEXT_COMMANDS = {'grep', 'log', 'show', 'diff'}
+# One shell word (with its quoted parts), or a separator. Backslash-newline separates, so a comment ending
+# in a backslash cannot hide the next line.
+SHELL_TOKEN = re.compile(
+    r'''(?P<word>(?:\\[^\n]|\$'(?:\\[\s\S]|[^'\\])*'|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^\s;&|()'"\\])+)'''
+    r'''|\\?\n|[^\S\n]+|[;&|()]''')
+
 REMOTE_OR_DEVICE_PATTERNS = (
     (re.compile(r'(?:^|[;&|]\s*|\$\(|\s)(?:ssh|scp|sftp)\s+'), 'remote shell/transfer (ssh/scp/sftp)'),
     (re.compile(r'(?:^|[;&|]\s*|\s)rsync\s+[^\n]*\S+:\S'), 'remote rsync'),
@@ -36,7 +45,7 @@ REMOTE_OR_DEVICE_PATTERNS = (
 )
 
 READONLY_MUTATION_PATTERNS = (
-    (re.compile(r'(?:^|[;&|]\s*|\s)(?:sed|perl)\s+[^\n]*-[a-zA-Z]*i'), 'in-place file edit (sed/perl -i)'),
+    (re.compile(r'(?:^|[;&|]\s*|\s)(?:sed|perl)\s(?:[^\n]*\s)?["\']?-(?:-i|[a-zA-Z0-9]*i)'), 'in-place file edit (sed/perl -i)'),
     (re.compile(r'(?:^|[;&|]\s*|\s)(?:rm|mv|cp|chmod|chown|truncate|patch|tee)\s+'), 'file-mutating command'),
     (re.compile(r'(?:^|[;&|]\s*|\s)git\s+(?:commit|push|checkout|switch|reset|revert|apply|am|merge|rebase|stash|clean|add|rm|mv)\b'), 'git-mutating command'),
     (re.compile(r'(?:^|[;&|]\s*|\s)(?:pip|pip3|npm|pnpm|yarn|apt|apt-get|brew|cargo)\s+(?:install|uninstall|add|remove|upgrade)\b'), 'package install/remove'),
@@ -45,9 +54,44 @@ READONLY_MUTATION_PATTERNS = (
     (re.compile(r'(?<![0-9&])>>?(?!\s*(?:/dev/null\b|/tmp/|&\d))'), 'shell output redirection'),
 )
 
+RAW_PATTERNS = {REMOTE_OR_DEVICE_PATTERNS[-1][0], READONLY_MUTATION_PATTERNS[-1][0]}
+
 MODE_REVIEW_RE = re.compile(r'(?im)^\s*mode\s*:\s*review\b')
 MODE_IMPLEMENT_RE = re.compile(r'(?im)^\s*mode\s*:\s*implement\b')
 CHECK_HINT_RE = re.compile(r'(?i)\b(checks?|test|pytest|unittest|verify|build|lint|mypy|ruff|cargo\s+test|npm\s+test|go\s+test)\b')
+
+
+def _runnable(cmd):
+    """`cmd` as written, minus the arguments of text commands: `rg ssh f` reads, it does not connect."""
+    out, words, pos = [], [], 0  # words: the current simple command so far
+    while pos < len(cmd):
+        m = SHELL_TOKEN.match(cmd, pos)
+        if not m:  # unbalanced quote, e.g. in a heredoc: check the whole text
+            return cmd
+        tok, pos = m.group(), m.end()
+        if m.group('word'):
+            words.append(tok)
+            is_text = words[0] in TEXT_COMMANDS or words[0] == 'git' and words[1:2] and words[1] in GIT_TEXT_COMMANDS
+            if is_text and len(words) > 1:
+                # A substitution still runs, a here-string can feed a shell, and a quote that spans
+                # lines may be a misread one: keep the rest of this command.
+                if re.search(r'\$\(|[`\n]|<<<', tok):
+                    words = [')']
+                else:
+                    tok = ''
+        elif tok == '(':
+            words, tok = [], '( '  # the space lets the patterns below see the command
+        elif tok == ')':
+            words = [tok]  # what follows continues the outer command, so nothing is dropped
+        elif not tok.isspace() or '\n' in tok:
+            words = []
+        out.append(tok)
+    return ''.join(out)
+
+
+def _matches(pat, cmd, runnable):
+    # Device nodes and redirections matter for text commands too (cat /dev/ttyUSB0, rg x > file).
+    return pat.search(cmd if pat in RAW_PATTERNS else runnable)
 
 
 def _norm_agent(name):
@@ -99,8 +143,9 @@ def evaluate(payload):
         cmd = inp.get('command') or ''
         if not isinstance(cmd, str):
             return None, None
+        runnable = _runnable(cmd)
         for pat, label in REMOTE_OR_DEVICE_PATTERNS:
-            if pat.search(cmd):
+            if _matches(pat, cmd, runnable):
                 return 'deny', (
                     f'model-routing safety guard: subagents may not run {label}. '
                     'Stop and report the command for the user or main session.'
@@ -108,7 +153,7 @@ def evaluate(payload):
         agent = _norm_agent(payload.get('agent_type') or '')
         if agent in READONLY_BASH_AGENTS:
             for pat, label in READONLY_MUTATION_PATTERNS:
-                if pat.search(cmd):
+                if _matches(pat, cmd, runnable):
                     return 'deny', (
                         f'model-routing read-only guard: "{agent}" may not run {label}. '
                         'Reproduce or inspect using read-only commands and local tests only.'

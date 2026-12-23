@@ -9,6 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 home=${CODEX_HOME:-$HOME/.codex}
 cfg=$home/config.toml
 mkdir -p "$home/agents"
+echo "The astra roles use gpt-6.3-astra: Codex CLI 0.177.0 or later (see README if /model does not list it)."
 for f in "$here"/agents/*.toml; do
   dst="$home/agents/$(basename "$f")"
   if [ -e "$dst" ] && [ "${1:-}" != "--force" ]; then

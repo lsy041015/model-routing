@@ -38,13 +38,13 @@ description = "Architecture review, no edits (first pick); a thin Hard review; t
 config_file = "agents/reviewer-high.toml"
 
 [agents.astra-hard]
-description = "Critical and Hardware implementation, first pick; escalation after implementer-high failed twice. Implementation only, never reviews. gpt-6.2-astra high."
+description = "Critical and Hardware implementation, first pick; escalation after implementer-high failed twice. Implementation only, never reviews. gpt-6.3-astra high."
 config_file = "agents/astra-hard.toml"
 
 [agents.reviewer-critical]
-description = "Independent Critical and Hardware review (first pick), read-only, Hardware checklist; end of every review chain, then stop and report. gpt-6.2-astra high."
+description = "Independent Critical and Hardware review (first pick), read-only, Hardware checklist; end of every review chain, then stop and report. gpt-6.3-astra high."
 config_file = "agents/reviewer-critical.toml"
 
 [agents.architect]
-description = "Escalation only: after astra-hard failed twice on the same task (Hard or Architecture via implementer-high, or Critical/Hardware). Implementation only, never reviews. gpt-6.2-astra xhigh."
+description = "Escalation only: after astra-hard failed twice on the same task (Hard or Architecture via implementer-high, or Critical/Hardware). Implementation only, never reviews. gpt-6.3-astra xhigh."
 config_file = "agents/architect.toml"

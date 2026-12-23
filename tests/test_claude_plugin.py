@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Consistency and unit tests for the Claude Code model-routing plugin."""
+"""Consistency and unit tests for the model-routing plugins (Claude Code, plus the Codex role files and data)."""
 import contextlib, datetime, io, json, os, re, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLAUDE_DIR = os.path.join(ROOT, 'claude')
+CODEX_DIR = os.path.join(ROOT, 'codex')
 sys.path.insert(0, os.path.join(CLAUDE_DIR, 'scripts'))
 sys.path.insert(0, os.path.join(CLAUDE_DIR, 'hooks'))
 
@@ -81,13 +82,73 @@ class TestPluginConsistency(unittest.TestCase):
         for name in expected:
             self.assertIn(f'`{name}`', skill, f'agent {name} missing from SKILL.md')
 
-    def test_routing_json_picks_match_aa_pick(self):
-        db_path = os.path.join(CLAUDE_DIR, 'routing', 'routing.json')
-        with open(db_path) as f:
-            db = json.load(f)
-        picks = aa.pick(db['models'], aa.tiers_from_db(db))
-        for tier, chosen in picks.items():
-            self.assertEqual(db['tiers'][tier]['pick'], chosen, f'tier {tier} pick mismatch')
+    def _db(self, *rel):
+        with open(os.path.join(ROOT, *rel)) as f:
+            return json.load(f)
+
+    def test_stored_picks_match_aa_pick(self):
+        for rel in (('claude', 'routing', 'routing.json'), ('codex', 'routing', 'gpt_rows.json')):
+            db = self._db(*rel)
+            picks = aa.pick(db['models'], aa.tiers_from_db(db))
+            self.assertEqual(set(picks), {'standard', 'hard', 'architecture', 'critical'}, rel)
+            for tier, chosen in picks.items():
+                self.assertEqual(db['tiers'][tier]['pick'], chosen, f'{rel} tier {tier} pick mismatch')
+
+    def _assigned(self, db):
+        """{agent: (model, effort)} from the tier picks and other_agents."""
+        out = {a: db['tiers'][t]['pick'] for t in db['tiers'] for a in db['tiers'][t]['agents']}
+        out.update({a: v.split(' ')[0] for a, v in db['other_agents'].items()})
+        return {a: (db['models'][k]['model'], db['models'][k]['effort']) for a, k in out.items()}
+
+    def test_claude_agent_files_match_routing_json(self):
+        db = self._db('claude', 'routing', 'routing.json')
+        # Critical reuses the Hard agents and passes effort in the Agent call.
+        self.assertEqual(db['tiers'].pop('critical')['agents'], ['implementer-hard', 'reviewer'])
+        assigned = self._assigned(db)
+        files = {fn[:-3] for fn in os.listdir(os.path.join(CLAUDE_DIR, 'agents'))}
+        self.assertEqual(set(assigned), files)
+        for name, (model, effort) in assigned.items():
+            meta, _ = _parse_frontmatter(os.path.join(CLAUDE_DIR, 'agents', f'{name}.md'))
+            self.assertEqual((meta['model'], meta['effort']), (model.split('-')[1], effort), name)
+
+    def test_docs_match_roles_and_floors(self):
+        def read(*rel):
+            with open(os.path.join(ROOT, *rel)) as f:
+                return f.read()
+        dbs = self._db('claude', 'routing', 'routing.json'), self._db('codex', 'routing', 'gpt_rows.json')
+        rows = [f"| `{fn[:-3]}` | {meta['model']} | {meta['effort']}"
+                for fn in os.listdir(os.path.join(CLAUDE_DIR, 'agents'))
+                for meta in [_parse_frontmatter(os.path.join(CLAUDE_DIR, 'agents', fn))[0]]]
+        rows += [f"| `{name}` | {re.sub(r'(?<=[0-9])-(?=[0-9])', '.', model)} | {effort} |"
+                 for name, (model, effort) in self._assigned(dbs[1]).items()]
+        for readme in ('README.md', 'README.en.md'):
+            text = read(readme)
+            self.assertEqual([r for r in rows if r not in text], [], readme)
+        floors = [{t: f'{f:g}' if k == 'intelligence' else f'{f:.2f}' for t, k, f in aa.tiers_from_db(db)} for db in dbs]
+        for plugin, f in zip(('claude', 'codex'), floors):
+            self.assertIn(f"Standard Terminal-Bench >= {f['standard']}, Hard >= {f['hard']}, Architecture Intelligence Index "
+                          f">= {f['architecture']}, Critical Terminal-Bench >= {f['critical']}",
+                          read(plugin, 'skills', 'model-routing', 'SKILL.md'))
+        for tier in floors[0]:
+            self.assertRegex(read('core', 'RULES.md'),
+                             rf'\| {tier.capitalize()} \| [\w -]+ >= {floors[0][tier]}; {floors[1][tier]} \|')
+
+    def test_codex_track_covers_stored_rows(self):
+        with open(os.path.join(CODEX_DIR, 'scripts', 'refresh.py')) as f:
+            track = set(re.findall(r"'(gpt-[a-z0-9-]+)'", f.read()))
+        self.assertEqual(track, {v['model'] for v in self._db('codex', 'routing', 'gpt_rows.json')['models'].values()})
+
+    def test_codex_role_files_match_gpt_rows(self):
+        assigned = self._assigned(self._db('codex', 'routing', 'gpt_rows.json'))
+        with open(os.path.join(CODEX_DIR, 'agents.toml')) as f:
+            registered = dict(re.findall(r'\[agents\.([\w-]+)\]\ndescription = "[^"]* (\S+ \w+)\."', f.read()))
+        self.assertEqual(set(assigned), {fn[:-5] for fn in os.listdir(os.path.join(CODEX_DIR, 'agents'))})
+        self.assertEqual(set(assigned), set(registered))
+        for name, (model, effort) in assigned.items():
+            with open(os.path.join(CODEX_DIR, 'agents', f'{name}.toml')) as f:
+                got = dict(re.findall(r'^(model|model_reasoning_effort) = "([^"]+)"', f.read(), re.M))
+            self.assertEqual((got['model'].replace('.', '-'), got['model_reasoning_effort']), (model, effort), name)
+            self.assertEqual(registered[name], f"{got['model']} {effort}", name)
 
     def test_refresh_resolve_track_from_db_and_cli(self):
         db_path = os.path.join(CLAUDE_DIR, 'routing', 'routing.json')
@@ -102,19 +163,108 @@ class TestPluginConsistency(unittest.TestCase):
         )
 
 
-    def test_refresh_warns_when_a_metric_is_empty_for_every_variant(self):
-        rec = {'release': {'slug': 'claude-a'}, 'effort': {'slug': 'low'}, 'intelligenceIndex': 50}
-        buf, fetch = io.StringIO(), aa.fetch
-        aa.fetch = lambda track, prefix: {'claude-a-low': rec}
+class TestRefresh(unittest.TestCase):
+    """refresh() must not overwrite good rows with gaps or with scores on another scale."""
+    REC = {'release': {'slug': 'claude-a'}, 'intelligenceIndex': 50, 'terminalBench41': 0.6, 'scicode': 0.4,
+           'lcr': 0.7, 'automationbenchPartialScore': 0.5, 'gdpval': 1300, 'hle': 0.2, 'critpt': 0.1,
+           'omniscienceHallucinationRate': 0.4, 'price1mInputTokens': 2, 'price1mOutputTokens': 10,
+           'intelligenceIndexCostPerTask': {'cost': {'total': 1.0}}, 'intelligenceIndexTimePerTask': 100,
+           'intelligenceIndexOutputTokensPerTask': {'output': 5000},
+           'timescaleData': {'medianOutputSpeed': 80, 'medianTimeToFirstChunk': 1.5}}
+    real_fetch = staticmethod(aa.fetch)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, 'routing.json')
+        self.recs = {f'claude-a-{e}': {**self.REC, 'effort': {'slug': e}} for e in ('low', 'medium')}
+        self.scale = 'Index v1'
+        self.addCleanup(setattr, aa, 'fetch', self.real_fetch)
+        aa.fetch = lambda track, prefix: (self.recs, self.scale)
+        self.assertIsNone(self.run_refresh())
+
+    def run_refresh(self, *argv):
+        """The refusal message, or None when the file was written."""
+        self.out = io.StringIO()
         try:
-            with contextlib.redirect_stdout(buf):
-                aa.refresh('/nonexistent/routing.json', ('claude-a',), 'claude-', ['--dry-run'])
-        finally:
-            aa.fetch = fetch
-        warning = buf.getvalue().splitlines()[0]
-        self.assertIn('empty for every variant', warning)
-        self.assertIn('terminal_bench', warning)
-        self.assertNotIn('intelligence', warning)
+            with contextlib.redirect_stdout(self.out):
+                aa.refresh(self.path, ('claude-a',), 'claude-', list(argv))
+        except SystemExit as e:
+            return str(e)
+
+    def stored(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def assert_refused(self, reason):
+        before = self.stored()
+        self.assertIn('left untouched', self.run_refresh() or '')
+        self.assertIn(reason, self.out.getvalue())
+        self.assertEqual(self.stored(), before)
+        self.assertIsNone(self.run_refresh('--force'))
+        self.assertNotEqual(self.stored(), before)
+
+    def test_row_reads_every_field(self):
+        row = self.stored()['models']['claude-a-low']
+        self.assertEqual([k for k, v in row.items() if v is None], [])
+        self.assertEqual((row['terminal_bench'], row['automation'], row['gdpval']), (0.6, 0.5, 1300))
+
+    def test_refuses_metric_missing_for_every_variant(self):
+        for rec in self.recs.values():
+            del rec['terminalBench41']
+        self.assert_refused('terminal_bench now empty')
+
+    def test_refuses_metric_missing_for_one_variant(self):
+        del self.recs['claude-a-low']['terminalBench41']
+        self.assert_refused('terminal_bench now empty (field renamed, or no longer published): claude-a-low')
+
+    def test_refuses_missing_variant(self):
+        del self.recs['claude-a-low']
+        self.assert_refused('missing variants: claude-a-low')
+
+    def test_dry_run_writes_nothing(self):
+        before = self.stored()
+        self.recs['claude-a-low']['hle'] = 0.9
+        self.assertIsNone(self.run_refresh('--dry-run'))
+        self.assertEqual(self.stored(), before)
+
+    def test_refuses_to_change_or_lose_a_pick(self):
+        db = self.stored()
+        db['tiers'] = {'hard': {'floor': 'terminal_bench >= 0.5', 'pick': 'claude-a-low'}}
+        with open(self.path, 'w') as f:
+            json.dump(db, f)
+        self.recs['claude-a-low']['terminalBench41'] = 0.4
+        self.assert_refused('hard pick changes from claude-a-low to claude-a-medium')
+        self.recs['claude-a-medium']['terminalBench41'] = 0
+        self.assert_refused('hard pick changes from claude-a-medium to none')
+        self.assertIsNone(self.stored()['tiers']['hard']['pick'])
+
+    def test_refuses_another_scoring_version(self):
+        self.scale = 'Index v2'
+        self.assert_refused('scoring changed from Index v1 to Index v2')
+
+    def test_new_variant_without_scores_is_named_and_written(self):
+        self.recs['claude-a-high'] = {'release': {'slug': 'claude-a'}, 'effort': {'slug': 'high'}}
+        self.assertIsNone(self.run_refresh())
+        self.assertIn('not ranked, a score, cost or time is missing: claude-a-high', self.out.getvalue())
+
+    def test_fetch_names_the_version_most_pages_mention(self):
+        rec = json.dumps({'id': '0' * 36, 'slug': 'claude-a', **self.REC}, separators=(',', ':'))
+        page = f'{rec} Intelligence Index v5.0.2 → v5.1. ' + 'Intelligence Index v5.1. ' * 2
+        self.addCleanup(setattr, aa, 'get', aa.get)
+        aa.get = lambda url: page
+        recs, scale = self.real_fetch(('claude-a',), 'claude-')
+        self.assertEqual((list(recs), scale), (['claude-a'], 'Intelligence Index v5.1, Terminal-Bench 4.1'))
+
+    def test_pick_skips_max_persistent_and_unranked(self):
+        rows = {e: {'effort': e, 'cost_per_task': c, 'sec_per_task': 1, 'terminal_bench': 0.9}
+                for e, c in (('max', 1), ('persistent', 1), (None, 1), ('high', 3), ('xhigh', None))}
+        self.assertEqual(aa.pick(rows, (('hard', 'terminal_bench', 0.5),)), {'hard': 'high'})
+
+    def test_unreadable_floor_stops(self):
+        for floor in ('terminal-bench > 0.5', 'terminal_bnch >= 0.5'):
+            with self.assertRaises(SystemExit):
+                aa.tiers_from_db({'tiers': {'hard': {'floor': floor}}})
 
 
 class TestUsageScript(unittest.TestCase):
@@ -200,6 +350,25 @@ class TestUsageScript(unittest.TestCase):
             usage.main(['--tokens', 'abc'])
 
 
+# Reads that only mention a blocked command, and the real thing next to a read.
+ALLOWED = (
+    'sed -n 1,20p claude/skills/model-routing/SKILL.md', 'rg ssh README.md', 'cd a && rg "ssh |scp " f 2>&1 | head -3',
+    'rg -n "git push" README.md', 'grep -rn rm docs/', 'git log --grep ssh -- f', 'sed -n 1p f | grep -i foo',
+    'rg "\\"ssh h\\"" f', '(rg ssh f)',
+)
+BLOCKED = (
+    'rg foo f; ssh h ls', 'rg foo f | ssh h tee x', 'rg foo f\nssh h ls', 'rg "$(ssh h ls)" f', 'cat <(ssh h cat f)',
+    'timeout 5 ssh h ls', 'bash -c "cd x && ssh h ls"', 'echo "cd x; ssh h ls" | sh', 'rg a \\" ; ssh h ls',
+    "cat <<E\nit's\nE\nssh h ls", "rg foo # 'x\nssh h ls\n# y'", 'grep -m1 x /dev/ttyACM0',
+    'rg "= \\"" f; ssh h "ls"', 'git log --format="%h %s " ; ssh h "ls"', 'rg $\'\\\'\' f; ssh h \'a\' \'b\'',
+    'rg foo # path C:\\\ntimeout 5 ssh h ls', 'cat "$(cat "f f"; ssh h "ls")"', "cat <<< 'cd . ; ssh h ls' | bash",
+    "cat f  # what's here\nrg 'foo bar' f; ssh h 'ls'  # what's there", 'cat f | xargs -n1 ssh ', 'rsync -av $(pwd)/ h:/x', 'rsync -av a $(cat V):/x',
+    'sed s/x/$(date +%s)/ -i f', "sed -Ee's/(a|b)/c/' -i f",
+    'rg x f > out.py', 'rg -l x | xargs rm -f', 'git log | tee f', 'sed -i.bak s/a/b/ f', 'sed -n -Ei s/a/b/ f',
+    'sed --in-place s/a/b/ f', "sed -e 's/a/b/;s/c/d/' -i f", 'perl -0777pi -e s/a/b/ f',
+)
+
+
 class TestGuardHook(unittest.TestCase):
     def test_session_start_outputs_reminder(self):
         buf = io.StringIO()
@@ -267,9 +436,11 @@ class TestGuardHook(unittest.TestCase):
 
     def test_readonly_agents_have_no_unguarded_shell(self):
         agents = os.path.join(CLAUDE_DIR, 'agents')
-        for name in ('reviewer', 'reviewer-lite'):
+        for name, tools in (('reviewer', 'Read, Grep, Glob, Bash'), ('reviewer-lite', 'Read, Grep, Glob, Bash'),
+                            ('researcher', 'Read, Grep, Glob, Bash, WebFetch, WebSearch')):
             meta, _ = _parse_frontmatter(os.path.join(agents, f'{name}.md'))
-            self.assertEqual(meta.get('tools'), 'Read, Grep, Glob, Bash', name)
+            self.assertEqual(meta.get('tools'), tools, name)
+            self.assertIn(name, guard.READONLY_BASH_AGENTS)
         meta, _ = _parse_frontmatter(os.path.join(agents, 'extractor.md'))
         denied = {t.strip() for t in meta['disallowedTools'].split(',')}
         self.assertLessEqual(guard.SHELL_TOOLS | {'Edit', 'Write'}, denied)
@@ -288,6 +459,12 @@ class TestGuardHook(unittest.TestCase):
                     guard.evaluate({'tool_name': 'Bash', 'agent_type': agent, 'tool_input': {'command': ok_cmd}}),
                     (None, None), f'{agent}: {ok_cmd}',
                 )
+        for cmd in BLOCKED:
+            self.assertEqual(guard.evaluate({'tool_name': 'Bash', 'agent_type': 'reviewer', 'tool_input': {'command': cmd}})[0],
+                             'deny', cmd)
+        for cmd in ALLOWED:
+            self.assertEqual(guard.evaluate({'tool_name': 'Bash', 'agent_type': 'reviewer', 'tool_input': {'command': cmd}}),
+                             (None, None), cmd)
         # Write-capable implementer can run mutating commands locally
         self.assertEqual(guard.evaluate({
             'tool_name': 'Bash', 'agent_type': 'implementer', 'tool_input': {'command': 'sed -i s/a/b/ foo.py'},

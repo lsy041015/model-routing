@@ -8,7 +8,9 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aa
 
-TRACK = ('gpt-6-2-sol', 'gpt-6-2-astra', 'gpt-6-1-terra', 'gpt-6-1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna')
+# The older models stay so usage.py can price older logs; AA no longer publishes their cost, so no pick uses them.
+TRACK = ('gpt-6-2-sol', 'gpt-6-3-astra', 'gpt-6-1-terra', 'gpt-6-luna',
+         'gpt-6-2-astra', 'gpt-6-1-sol', 'gpt-6-astra', 'gpt-6-sol')
 DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'gpt_rows.json')
 
 if __name__ == '__main__':

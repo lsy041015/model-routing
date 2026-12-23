@@ -39,8 +39,8 @@ the user.
 Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
 
 Standard through Critical use the cheapest variant at or above a quality floor: for Claude, Terminal-Bench 0.50 for Standard,
-0.65 for Hard, Intelligence Index 60 for Architecture, Terminal-Bench 0.67 for Critical. Codex keeps 0.40, 0.50, 54 and 0.59 because
-its stored numbers come from the earlier index version. Ties go to the faster one, and `max` is never picked.
+0.65 for Hard, Intelligence Index 60 for Architecture, Terminal-Bench 0.67 for Critical. For Codex the floors
+are 0.40, 0.50, Intelligence Index 50 and 0.62. Ties go to the faster one, and `max` is never picked.
 `scripts/refresh.py --pick` recomputes the picks from the stored numbers.
 
 ### Hardware profile (off by default)
@@ -108,8 +108,8 @@ A few things I paid attention to:
 - Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
   so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
   goes to Opus high: a higher Intelligence Index than Fable medium (61.2 vs 53.5) at half the cost ($2.20 vs $4.61).
-- On Codex the floors move Standard down to terra high (Terminal-Bench 0.419, $0.26), Hard to sol medium, Architecture to sol high
-  (Intelligence Index 54.9, $0.56) and Critical to astra high. A stuck Hard task moves to sol high.
+- On Codex the floors move Standard down to terra high (Terminal-Bench 0.429, $0.31), Hard to sol medium, Architecture to sol high
+  (Intelligence Index 51.1, $0.65) and Critical to astra high (Terminal-Bench 0.641, $2.39). A stuck Hard task moves to sol high.
 - Reading goes to Sonnet low: 3x faster than Haiku high (158 s vs 481 s) at a slightly higher hallucination rate (0.417 vs 0.389).
   Codex uses terra high, where hallucination is low (0.370).
 - "Critical" means the change itself reaches production. Device control moved into the Hardware profile; most people don't need it,
@@ -160,9 +160,9 @@ Branches `core`, `claude` and `codex` are snapshots from the initial build; `mai
 | `reviewer` | gpt-6.2-sol | medium | read-only | Hard review |
 | `implementer-high` | gpt-6.2-sol | high | workspace-write | Architecture change (first pick); a stuck Hard change |
 | `reviewer-high` | gpt-6.2-sol | high | read-only | Architecture review (first pick); a stuck Hard review; still stuck: `reviewer-critical` |
-| `astra-hard` | gpt-6.2-astra | high | workspace-write | Critical / Hardware implementation, first pick; escalation after `implementer-high` failed twice; no reviews |
-| `reviewer-critical` | gpt-6.2-astra | high | read-only | Critical / Hardware review first pick, Hardware checklist; end of every review chain |
-| `architect` | gpt-6.2-astra | xhigh | workspace-write | implementation escalation, only after `astra-hard` failed twice; no reviews |
+| `astra-hard` | gpt-6.3-astra | high | workspace-write | Critical / Hardware implementation, first pick; escalation after `implementer-high` failed twice; no reviews |
+| `reviewer-critical` | gpt-6.3-astra | high | read-only | Critical / Hardware review first pick, Hardware checklist; end of every review chain |
+| `architect` | gpt-6.3-astra | xhigh | workspace-write | implementation escalation, only after `astra-hard` failed twice; no reviews |
 | main session | gpt-6.2-sol | medium | - | Easy 1-2 file changes, planning, final verification |
 
 ## Install
@@ -183,8 +183,8 @@ can't set for you:
   clone it: `git clone https://github.com/lsy041015/model-routing`
 - To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
 - No Fable access? Don't edit files in the plugin cache; updates overwrite them. Add this line to `~/.claude/CLAUDE.md` instead:
-  `model-routing: no Fable. Wherever a step names fable, pass model: "opus", effort: "xhigh" in the Agent call.` It uses the Agent
-  call's `model` / `effort` override, so it survives updates.
+  `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.` The Fable
+  step only comes after Opus xhigh has failed, so the chain ends there instead.
 - The plugin's `SessionStart` hook automatically injects a routing reminder at session start; optionally add `Before any Agent call, follow the model-routing skill.` to `~/.claude/CLAUDE.md` to reinforce it.
 
 Codex CLI:
@@ -200,7 +200,9 @@ codex plugin add model-routing@model-routing
 The `scripts/usage.py`, `scripts/refresh.py` and `routing/gpt_rows.json` paths the skill mentions live under `codex/` in the clone.
 A Codex plugin can't register subagents, so `install.sh` in the clone copies `codex/agents/*.toml` into `$CODEX_HOME/agents` (existing files
 are kept unless `--force`; role files from an older version have different models, so reinstall them with `--force`) and prints the
-`[agents]` block for `config.toml`; it never edits `config.toml`. Recommended main session: `gpt-6.2-sol` at medium. Rules always
+`[agents]` block for `config.toml`; it never edits `config.toml`. `gpt-6.3-astra` needs Codex CLI 0.177.0
+or later; if `/model` does not list it yet, set `model` back to `gpt-6.2-astra` in the `astra-hard`, `reviewer-critical` and
+`architect` role files. Recommended main session: `gpt-6.2-sol` at medium. Rules always
 on: add `Before spawning a subagent, follow the model-routing skill.` to `~/.codex/AGENTS.md`.
 
 Upgrading from an older version:
@@ -256,7 +258,8 @@ over 200K, output, and estimated API cost. It warns when one session holds over 
 - `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
   by id are covered only by its instructions.
 - `claude/hooks/guard.py` provides `SessionStart` auto-activation and `PreToolUse` guards (`effort: "max"`, mode/role mismatches, file/git-mutating shell commands in `reviewer`/`researcher`, and subagent `ssh`/`scp`/`cansend`/device-node commands), but it is pattern-based; device web/API calls or indirect scripts still rely on agent instructions.
-- AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found" rather than writing wrong
-  numbers.
+- AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found". It also stops, says why and
+  leaves the file as it is when a stored value would become empty, the scoring version changed or a tier would get another pick. Pass `--force` to accept that
+  after checking, and set the floors in `tiers` again if the scoring version changed.
 
 MIT licensed.

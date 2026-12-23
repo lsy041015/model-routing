@@ -20,8 +20,9 @@ Each coding tier uses the cheapest variant at or above a quality floor (cost per
 task on Artificial Analysis; ties go to the faster one; `max` is never picked).
 `scripts/refresh.py --pick` recomputes the picks from the stored rows.
 
-Floors are per vendor: Claude rows are scored on Intelligence Index v5.1 and
-Terminal-Bench 4.1, the stored Codex rows on the earlier versions.
+Floors are per vendor and stored next to the rows (`tiers`). Both plugins use
+Intelligence Index v5.1 and Terminal-Bench 4.1. After a scoring change, set each
+floor again so that no tier drops to a variant that scores lower than its last pick.
 
 | Tier | Floor (Claude; Codex) | Claude | Codex |
 |---|---|---|---|
@@ -30,8 +31,8 @@ Terminal-Bench 4.1, the stored Codex rows on the earlier versions.
 | Tool loops | mail, chat, drive, many web pages | sonnet / medium | sol / medium |
 | Standard | Terminal-Bench >= 0.50; 0.40 | sonnet / medium | terra / high |
 | Hard | Terminal-Bench >= 0.65; 0.50 | opus / medium (then high, then xhigh) | sol / medium (then sol / high) |
-| Architecture | Intelligence Index >= 60; 54 | opus / high | sol / high |
-| Critical | Terminal-Bench >= 0.67; 0.59 | opus / high (reviews: xhigh) | astra / high |
+| Architecture | Intelligence Index >= 60; 50 | opus / high | sol / high |
+| Critical | Terminal-Bench >= 0.67; 0.62 | opus / high (reviews: xhigh) | astra / high |
 | Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
 
 Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), `vision` (opus / medium, browser/image-heavy loops and visual checks), and `researcher` (opus / high, mechanically read-only architecture planning and deep research).
