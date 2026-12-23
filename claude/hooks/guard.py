@@ -8,7 +8,8 @@
    - Blocks Mode: review on write-capable agents, Mode: implement on read-only agents.
    - Nudges via additionalContext when a write-agent brief omits a runnable check.
 3. PreToolUse(SHELL_TOOLS), only inside this plugin's subagents:
-   - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes.
+   - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes,
+     and commands that drive a robot (ros2 topic pub) or write firmware (openocd).
    - In reviewer, reviewer-lite and researcher, also blocks commands that change files outside the
      temp folder, git state, installed packages or services.
 
@@ -42,6 +43,19 @@ REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'ssh-copy-id',
           'enter-pssession', 'new-pssession', 'invoke-command'}
 BUS_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'slcand', 'gpioset', 'gpioget', 'gpiomon',
              'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer'}
+# Commands that move a robot, by their first one or two operands. A simulation looks the same from here: main runs those.
+ROBOT_COMMANDS = {
+    'ros2': {'topic pub', 'service call', 'action send_goal', 'param set', 'param load', 'lifecycle set', 'control switch_controllers',
+             'control set_controller_state', 'control set_hardware_component_state', 'control load_controller', 'control unload_controller'},
+    'rostopic': {'pub'}, 'rosservice': {'call'}, 'rosparam': {'set', 'load'},
+    'west': {'flash', 'debug', 'attach'}, 'arduino-cli': {'upload', 'monitor', 'burn-bootloader'}, 'pio': {'device monitor'},
+}
+# Build tools that write to a board when one of these is among their arguments.
+UPLOAD_WORDS = {'pio': re.compile(r'(?:-t|--target=)?(?:upload\w*|program)$'), 'idf.py': re.compile(r'(?:[\w-]+-)?flash$|monitor$'),
+                'arduino-cli': re.compile(r'-u$|--upload$')}
+FLASHERS = {'esptool', 'espefuse', 'avrdude', 'openocd', 'pyocd', 'st-flash', 'stm32_programmer_cli', 'dfu-util', 'picotool',
+            'jlinkexe', 'nrfjprog', 'bossac', 'teensy_loader_cli'}
+FLASHER_OFFLINE = {'version', 'elf2image', 'merge_bin', 'merge-bin', 'image_info', 'image-info'}   # esptool on files only
 CAN_INTERFACE = re.compile(r'(?:sl)?can\d+$')  # vcan is virtual: simulation only
 DEVICE = re.compile(r'(?<![\w.-])/dev/(?:ttyUSB|ttyACM|ttyAMA|ttyS\d|ttyTHS|spidev|i2c-|gpiochip|hidraw|can\d|serial|tty\.|cu\.)')
 MENTIONS = {'echo', 'printf', 'git', 'gh', 'glab', 'ls', 'stat', 'test', '[', '[['}  # only name a device, never open it
@@ -113,6 +127,7 @@ class _Unbalanced(ValueError):
 
 class _Command:
     def __init__(self, words, files, stdin, feeds, cwd, sure, venv):
+        self.judged = set()         # launcher calls already found harmless, so nested ones are read once
         self.words, self.files, self.stdin = words, files, stdin
         self.feeds = feeds          # the commands piped into this one
         self.cwd, self.sure, self.venv = cwd, sure, venv
@@ -127,6 +142,7 @@ class _Shell:
         self.cwd = cwd      # folder a `cd` in this command moved to; None: still where the session is
         self.sure = sure    # 0: the cd may have failed, 1: it worked for this && chain, 2: it worked
         self.depth, self.out = depth, []
+        self.links = {}     # links this command makes: path -> what it points to, None when unknown
         self.venv = False   # a virtual environment in the temp folder is active
         self.errexit = False
         self.adds_worktree = 'worktree add' in src
@@ -275,6 +291,7 @@ class _Shell:
         child = _Shell(text, self.readonly, self.project, self.scratch, self.variables, self.cwd, self.sure, self.depth + 1)
         child.venv, child.errexit, child.adds_worktree = self.venv, self.errexit, child.adds_worktree or self.adds_worktree
         child.clones = child.clones or self.clones
+        child.links = self.links
         return child
 
     def _text(self, pos, end):
@@ -363,7 +380,9 @@ class _Shell:
         elif name in ('read', 'unset', 'mapfile', 'readarray'):
             self.variables.update((a, UNKNOWN) for a in args)
         elif name in ('.', 'source') and args and args[0].endswith('/activate'):
-            self.venv = self._in_temp(args[0], self)
+            self.venv = self._in_temp(args[0], self, follow=False)
+        elif name == 'ln':
+            self._link(words[1:])
         elif name == 'deactivate':
             self.venv = False
         elif name in ('cd', 'pushd'):
@@ -377,6 +396,23 @@ class _Shell:
             self.cwd = None
         elif name == 'set' and any(re.match(r'-\w*e', w) for w in words):
             self.errexit = True
+
+    def _link(self, args):
+        flags = ''.join(a[1:] for a in args if re.match(r'-[A-Za-z]+$', a))
+        into = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == '-t'), None)
+        targets = [a for a in args if not a.startswith('-') and a != into]
+        if not into and len(targets) > 1:
+            last = targets.pop()
+            where = self._absolute(last, self.cwd)
+            if len(targets) == 1 and (re.search('[nT]', flags) or not (last.endswith('/') or where == MKTEMP or where and os.path.isdir(where))):
+                if where:
+                    self.links[where] = self._absolute(targets[0], posixpath.dirname(where) if 's' in flags else self.cwd)
+                return
+            into = last
+        folder = self._absolute(into or '.', self.cwd)
+        for target in targets if folder else ():
+            self.links[posixpath.join(folder, posixpath.basename(target.rstrip('/')))] = self._absolute(
+                target, folder if 's' in flags else self.cwd)
 
     # --- paths ---
 
@@ -393,25 +429,53 @@ class _Shell:
             path = cwd + '/' + path
         return re.sub(r'^/private(?=/(?:tmp|var)(?:/|$))', '', posixpath.normpath(path))    # the same folder on macOS
 
-    def _in_temp(self, path, cmd, destroy=False):
-        """True for a path inside a temp folder that is not the project itself. destroy: be sure about it."""
+    def _in_temp(self, path, cmd, destroy=False, follow=True):
+        """True for a path inside a temp folder that is not the project itself, also after following links.
+        destroy: be sure about it; a link itself may go, so only its folder is followed."""
         if ITEMS in path:
-            return all(self._in_temp(item, cmd, destroy) for item in path.split(ITEMS))
+            return all(self._in_temp(item, cmd, destroy, follow) for item in path.split(ITEMS))
         relative = not re.match(r'/|[A-Za-z]:/', path)
-        path = self._absolute(path, cmd.cwd)
-        if not path or relative and destroy and not cmd.sure:
+        written, path = path, self._absolute(path, cmd.cwd)
+        if not path or relative and destroy and not cmd.sure or not self._under_temp(path, destroy):
             return False
+        if not follow:
+            return True
+        real = self._real(cmd.cwd + '/' + written if relative else written, destroy)
+        return real == path or bool(real) and self._under_temp(real, destroy, self._real)
+
+    def _under_temp(self, path, destroy, view=lambda path: path):
+        """view: how to see the temp folders and the project, as written or with links followed."""
         inside = lambda root: root and path.startswith(root.rstrip('/') + '/')
-        if inside(self.scratch):
+        scratch, project = (view(p) if p else '' for p in (self.scratch, self.project))
+        if inside(scratch):
             return True
         for root in {'/tmp', '/var/tmp', '/dev/shm', '/var/folders',
                      self._absolute(os.environ.get('TMPDIR') or os.environ.get('TEMP') or '')}:
+            root = root and view(root)
             if inside(root):
-                if destroy and (path[len(root) + 1:].startswith('*') or self.project.startswith(path + '/')):
+                if destroy and (path[len(root) + 1:].startswith('*') or (project or '').startswith(path + '/')):
                     return False    # takes other programs' files or the project along
-                project_here = self.project and self.project.startswith(root + '/')
-                return not (project_here and (path + '/').startswith(self.project.rstrip('/') + '/'))
+                project_here = project and project.startswith(root + '/')
+                return not (project_here and (path + '/').startswith(project.rstrip('/') + '/'))
         return False
+
+    def _real(self, path, keep_last=False):
+        """The path with links followed, those this command makes included; None when it depends on something unknown."""
+        last = ''
+        if keep_last and posixpath.basename(path.rstrip('/')) not in ('', '.', '..'):
+            path, last = posixpath.split(path.rstrip('/'))
+        for _ in range(10):
+            plain = self._absolute(path)
+            link = next((link for link in self.links if plain and (plain + '/').startswith(link + '/')), None)
+            if link is None:
+                try:
+                    return self._absolute(posixpath.join(os.path.realpath(path), last))
+                except (OSError, ValueError):
+                    return None
+            if self.links[link] is None:
+                return None
+            path = self.links[link] + plain[len(link):]
+        return None     # links in a circle
 
     def _may_write(self, path, cmd):
         return bool(SAFE_TARGET.match(path)) or self._in_temp(path, cmd)
@@ -471,6 +535,11 @@ class _Shell:
             return next(filter(None, (self._script(text, cmd) for text in fed)), None)
         if name == 'eval':
             return self._script(' '.join(args), cmd)
+        if name in LAUNCHERS or name == 'find':
+            key = tuple(words), any(map(DEVICE.search, settings))
+            if key in cmd.judged:
+                return None
+            cmd.judged.add(key)
         if name in LAUNCHERS:
             for i, arg in enumerate(args[:20]):     # shortcut: a command further back is missed; raise it if one shows up
                 problem = self._script(arg, cmd) if re.search(r'\s', arg) else self._judge(args[i:i + 50], cmd)
@@ -479,7 +548,7 @@ class _Shell:
             return self._remote(name, args, cmd, settings)
         if re.match(r'python[\d.]*$|py$', name):
             module = self._module(args)
-            if module[:1] in (['pip'], ['uv']):
+            if module and (module[0] in ('pip', 'uv') or module[0] in FLASHERS):
                 name, args = module[0], module[1:]
                 words = [words[0]] + args
         if name == 'find':
@@ -569,6 +638,9 @@ class _Shell:
             return 'remote', 'remote rsync'
         if name in BUS_TOOLS:
             return 'remote', 'CAN/GPIO/I2C bus utility'
+        robot = self._robot(name, args, operands)
+        if robot:
+            return 'remote', f'robot or firmware command ({robot})'
         if (name == 'ip' and 'set' in operands or name == 'ifconfig' and len(operands) > 1) and any(map(CAN_INTERFACE.match, operands)):
             return 'remote', 'CAN interface setup'
         if name in MENTIONS:
@@ -577,6 +649,21 @@ class _Shell:
             args = self._files(args)
         opened = args + settings + ([] if name in ('cat', 'tee') else cmd.stdin)
         return ('remote', 'hardware device node') if any(DEVICE.search(a) for a in opened) else None
+
+    @staticmethod
+    def _robot(name, args, operands):
+        """The command when it drives a robot or writes to a board, else None."""
+        if {'-h', '--help', '--version'} & set(args):
+            return None
+        name = {'platformio': 'pio'}.get(name, name)
+        tool = re.sub(r'\.py$', '', name)
+        if tool in FLASHERS:
+            return None if tool == 'esptool' and FLASHER_OFFLINE & set(operands) else tool
+        for said in (' '.join(operands[:n]) for n in (1, 2)):
+            if said in ROBOT_COMMANDS.get(name, ()):
+                return f'{name} {said}'
+        word = name in UPLOAD_WORDS and next(filter(UPLOAD_WORDS[name].match, args), None)
+        return f'{name} {word}' if word else None
 
     def _readonly(self, name, words, args, cmd):
         """Label what a review must not do: change the project, git, packages or services. Temp copies are fine."""
@@ -595,12 +682,13 @@ class _Shell:
                 paths = [p for p in paths if not re.match(r'[-+<>/%]?\d+\w*$', p)]
             if name == 'mv' and len(paths) > 1 and into_temp(paths[-1:]):
                 paths = paths[:-1]
-            ok = temp(paths, destroy=name in DELETERS) or not paths
+            ok = temp(paths, destroy=name in DELETERS) and (name not in ('chmod', 'chown', 'chgrp') or temp(paths)) or not paths
             return None if ok else ('readonly', f'file-mutating command ({name})')
         if name in COPIERS:
             into = [args[i + 1] for i, a in enumerate(args[:-1]) if a == '-t'] \
                 or [a.split('=', 1)[1] for a in args if a.startswith('--target-directory=')] or operands[-1:]
-            ok = not operands or into_temp(into) or name == 'rsync' and any(re.match(r'-\w*n|--dry-run', a) for a in args)
+            makes_link = name == 'ln' and all(self._absolute(p, cmd.cwd) in self.links for p in into)  # not written through
+            ok = not operands or into_temp(into) or makes_link and temp(into, destroy=True) or name == 'rsync' and any(re.match(r'-\w*n|--dry-run', a) for a in args)
             return None if ok else ('readonly', f'file-mutating command ({name})')
         if name == 'dd':
             into = [a[3:] for a in args if a.startswith('of=')]
@@ -735,8 +823,8 @@ class _Shell:
         if not (verbs[:1] and verbs[0] in PACKAGE_VERBS | PUBLISH_VERBS or name == 'yarn' and not args) or '--dry-run' in args:
             return None
         # in the temp folder: a virtual environment, the target folder, or a copy of the project
-        in_temp = '/' in path and self._in_temp(path, cmd) or cmd.venv and name in ('pip', 'pip3', 'uv') \
-            or bool(folders) and all(self._in_temp(f + '/x', cmd) for f in folders) \
+        in_temp = '/' in path and self._in_temp(path, cmd, follow=False) or cmd.venv and name in ('pip', 'pip3', 'uv') \
+            or bool(folders) and all(self._in_temp(f + '/x', cmd, follow=not os.path.isfile(f)) for f in folders) \
             or name in PROJECT_LOCAL and in_temp_copy and not folders
         if in_temp and not everywhere and not PUBLISH_VERBS & set(verbs[:1]):
             return None

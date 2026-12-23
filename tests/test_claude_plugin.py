@@ -470,6 +470,9 @@ ALLOWED = (
     'case $1 in ssh) echo a;; scp|sftp) echo b;; esac', 'git clean -nd', 'git reflog HEAD', 'git submodule foreach git status',
     'gh pr view 3 -R o/r', 'gh pr diff 3', 'gh api repos/o/r/pulls', 'gh run list', "gh api graphql -f query='query { viewer { login } }'",
     'find /tmp/w -name "*.pyc" -delete', 'find /tmp/w -name x -exec rm {} \\;', 'cd /tmp; rm -rf w/build',
+    # a link may be made and removed, and what is next to it changed
+    'D=$(mktemp -d) && ln -s /home/u/project/node_modules $D/node_modules && rm -rf $D/build && rm $D/node_modules',
+    'ln -s /tmp/no-a /tmp/no-b && touch /tmp/no-b/f',
 )
 BLOCKED = (
     'rg foo f; ssh h ls', 'rg foo f | ssh h tee x', 'rg foo f\nssh h ls', 'rg "$(ssh h ls)" f', 'cat <(ssh h cat f)',
@@ -514,6 +517,10 @@ BLOCKED = (
     'd=/tmp/a; d+=/../../home/x; rm -rf $d',
     # a temp folder the command may not be in
     'cd /tmp/no-such-dir-1; rm -rf build', 'cd /tmp/no-such-dir-1 && ls\nrm -rf build', 'rm -rf /tmp/*', 'rm -rf /tmp/../home/x',
+    # links out of the temp folder, made in the same command
+    'ln -s /home/u/project /tmp/no-l && rm -rf /tmp/no-l/src', 'ln -s "$PWD" /tmp/no-l; echo x > /tmp/no-l/f', 'ln f /tmp/no-l && echo x > /tmp/no-l',
+    'D=$(mktemp -d) && ln -s /home/u/project $D && cd $D/project && rm -rf src', 'ln -s /home/u /tmp/no-l && bash -c "rm -rf /tmp/no-l/project"',
+    'ln -s /tmp/no-b /tmp/no-a; ln -s /home/u /tmp/no-b; touch /tmp/no-a/f', 'ln -s /tmp/no-a /tmp/no-a; touch /tmp/no-a/f',
     '(cd /tmp && ls); echo y > f', 'pushd /tmp && popd && echo > f', 'cd /tmp && cd - && echo > f',
 )
 # Remote and device rules hold in every agent of this plugin.
@@ -526,6 +533,11 @@ REMOTE_BLOCKED = (
     'case "$(ssh host uname)" in Linux) echo a;; esac', 'expect -c "spawn ssh host"', 'sudo --user x ssh host', 'while read l; do ssh $l; done < hosts', 'sh <<E\nssh h ls\nE', 'rtk proxy ssh h ls', 'uv run ssh h', 'direnv exec . ssh h',
     'cat /dev/gpiochip0', 'cat /dev/hidraw0', 'gpioset gpiochip0 1=1', 'i2cset -y 1 0x40 0 1', 'ip link set can0 up',
     'sudo ip link set dev can0 type can bitrate 500000', 'ifconfig can0 up',
+    'ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist x', 'ros2 service call /e_stop std_srvs/srv/Trigger', 'ros2 action send_goal /move a b',
+    'ros2 param set /base max_speed 2.0', 'timeout 5 ros2 topic pub /cmd_vel a b', 'rostopic pub /cmd_vel a b', 'rosservice call /e_stop',
+    'source /opt/ros/humble/setup.bash && ros2 topic pub /cmd_vel a b', 'esptool.py write_flash 0 fw.bin', 'python3 -m esptool write_flash 0 fw.bin',
+    'openocd -f board.cfg -c "program fw.elf"', 'avrdude -p m328p -U flash:w:f.hex', 'st-flash write fw.bin 0x8000000', 'pio run -t upload',
+    'platformio run --target upload', 'idf.py build flash', 'west flash', 'arduino-cli upload -p COM3 .', 'arduino-cli compile -u .',
 )
 REMOTE_ALLOWED = (
     'pytest tests/', 'git commit -m "Fix ssh key parsing"', 'gh pr create --title a --body "use ssh > telnet; ssh h"',
@@ -534,6 +546,9 @@ REMOTE_ALLOWED = (
     'cat docs/dev/serial.md', 'python3 scripts/ssh/run.py', "cat > t.py <<'E'\np='/dev/ttyUSB0'\nE", 'rg -n /dev/ttyUSB0 src/', 'npm run ssh',
     'git commit -m "$(cat <<\'E\'\nFix ssh h ls; it\'s (ok\nE\n)"', 'sed -i "s#/dev/ttyUSB0#/dev/x#" f.py', 'uv run pytest tests/ssh',
     'ip link set vcan0 up', 'ip -d link show can0', 'ip addr', 'ifconfig can0',
+    'ros2 topic list', 'ros2 topic echo /odom', 'ros2 topic pub --help', 'ros2 param get /base max_speed', 'ros2 pkg create pub', 'rostopic echo /odom',
+    'colcon build', 'pio run', 'pio test -e native', 'idf.py build', 'west build -b x', 'arduino-cli compile .', 'esptool.py elf2image a.elf',
+    'openocd --version', 'rg "ros2 topic pub" src/', 'pip install esptool',
 )
 
 
@@ -663,6 +678,20 @@ class TestGuardHook(unittest.TestCase):
             self.assertIn('git clone -q . "$D"', _shell_call('git stash', cwd=tree)[1])
             self.assertEqual(_shell_call('D=$(mktemp -d) && git clone -q . "$D" && cd "$D" && git reset --hard HEAD~1', cwd=tree), (None, None))
 
+    @unittest.skipUnless(os.name == 'posix' and os.path.isdir('/tmp'), 'needs links')
+    def test_links_on_disk_are_followed(self):
+        with tempfile.TemporaryDirectory(dir='/tmp') as tmp, tempfile.TemporaryDirectory(dir=os.path.expanduser('~')) as project:
+            link, inner, python = (os.path.join(tmp, name) for name in ('link', 'inner', 'python'))
+            os.mkdir(os.path.join(tmp, 'real'))
+            os.symlink(project, link)
+            os.symlink(os.path.join(tmp, 'real'), inner)
+            os.symlink(sys.executable, python)
+            for cmd in (f'rm -rf {link}/src', f'echo x > {link}/f', f'git -C {link} commit -m x', f'cd {link} && rm -rf src', f'cp a {link}',
+                        f'chmod 600 {link}', f'touch {link}/../f', f'find {link}/ -delete'):
+                self.assertEqual(_shell_call(cmd, cwd=project)[0], 'deny', cmd)
+            for cmd in (f'rm {link}', f'rm -rf {inner}/x', f'echo x > {inner}/f', f'{python} -m pip install x', f'uv pip install --python {python} x'):
+                self.assertEqual(_shell_call(cmd, cwd=project), (None, None), cmd)
+
     def test_any_input_is_answered(self):
         pieces = ('ssh h', 'rm x', '"', "'", '`', '$(', '(', ')', '((', '))', '${', '}', '<<E', '\nE\n', '\n', ';', '|', '&&',
                   '>', '<(', '[[', ']]', '#', '\\', '$', 'a=', 'case x in', ' ', '한')
@@ -674,6 +703,8 @@ class TestGuardHook(unittest.TestCase):
         started = time.perf_counter()
         _shell_call('x' * 1000000)
         _shell_call('parallel echo ::: ' + 'name ' * 5000)
+        for nested in ('tmux ', 'env A=1 tmux ', 'find . -exec '):
+            _shell_call(nested * 40 + 'ls')
         self.assertLess(time.perf_counter() - started, 5)   # about 0.1 s; it was 27 s
 
     def test_reads_utf8_whatever_the_locale(self):

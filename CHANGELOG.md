@@ -2,6 +2,17 @@
 
 Both plugins share one version number.
 
+## 0.6.3
+
+### Fixed
+
+- Guard: ROS commands that move a robot (`ros2 topic pub`, `ros2 service call`, `rostopic pub`, ...) and tools that write firmware
+  (`openocd`, `avrdude`, `esptool`, `pio run -t upload`, ...) are now blocked in every agent of this plugin. A simulation looks the
+  same to the guard, so publish to one from the main session.
+- Guard: in `reviewer`, `reviewer-lite` and `researcher`, a link in the temp folder that leads to the project no longer lets a
+  command change the project through it.
+- Guard: deeply nested `tmux` or `find -exec` commands no longer take seconds to check.
+
 ## 0.6.2
 
 ### Added
