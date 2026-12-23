@@ -93,12 +93,28 @@ class TestPluginConsistency(unittest.TestCase):
         db_path = os.path.join(CLAUDE_DIR, 'routing', 'routing.json')
         self.assertEqual(
             refresh.resolve_track(['refresh.py'], db_path),
-            ('claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'),
+            ('claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-fable-5-2',
+             'claude-sonnet-5-5', 'claude-opus-5-5'),
         )
         self.assertEqual(
             refresh.resolve_track(['refresh.py', '--track', 'claude-a,claude-b'], db_path),
             ('claude-a', 'claude-b'),
         )
+
+
+    def test_refresh_warns_when_a_metric_is_empty_for_every_variant(self):
+        rec = {'release': {'slug': 'claude-a'}, 'effort': {'slug': 'low'}, 'intelligenceIndex': 50}
+        buf, fetch = io.StringIO(), aa.fetch
+        aa.fetch = lambda track, prefix: {'claude-a-low': rec}
+        try:
+            with contextlib.redirect_stdout(buf):
+                aa.refresh('/nonexistent/routing.json', ('claude-a',), 'claude-', ['--dry-run'])
+        finally:
+            aa.fetch = fetch
+        warning = buf.getvalue().splitlines()[0]
+        self.assertIn('empty for every variant', warning)
+        self.assertIn('terminal_bench', warning)
+        self.assertNotIn('intelligence', warning)
 
 
 class TestUsageScript(unittest.TestCase):

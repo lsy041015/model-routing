@@ -1,6 +1,6 @@
 ---
 name: critical
-description: Escalation only, high effort, Fable. Implementation only - reviews never come here (they escalate on reviewer with model fable). Takes three paths, each only after the step before failed twice on the same task (two fix rounds still missing the criteria): the end of the Hard chain, after implementer-hard at effort xhigh; Architecture work, after architect (Fable medium); Critical work (production paths such as deploys and payments, security, data-loss risk, and Hardware work when that profile is on), which starts on implementer-hard with effort xhigh (Opus). If this fails too, stop and report.
+description: Escalation only, high effort, Fable. Implementation only - reviews never come here (they escalate on reviewer with model fable). Takes three paths, each only after the step before failed twice on the same task (two fix rounds still missing the criteria): the end of the Hard chain, after implementer-hard at effort xhigh; Architecture work, after architect at effort xhigh; Critical work (production paths such as deploys and payments, security, data-loss risk, and Hardware work when that profile is on), after implementer-hard at effort xhigh (it starts there at effort high). If this fails too, stop and report.
 model: fable
 effort: high
 disallowedTools: Agent

@@ -8,7 +8,9 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aa
 
-DEFAULT_TRACK = ('claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2')
+# 5.5 rows stay so usage.py can price older logs; the 5.6 rows win every pick.
+DEFAULT_TRACK = ('claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-fable-5-2',
+                 'claude-sonnet-5-5', 'claude-opus-5-5')
 DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'routing.json')
 
 
@@ -16,7 +18,7 @@ def resolve_track(argv, db_path):
     if '--track' in argv:
         i = argv.index('--track') + 1
         if i >= len(argv) or argv[i].startswith('--'):
-            sys.exit('--track needs comma-separated release slugs, e.g. --track claude-sonnet-5-5,claude-opus-5-5')
+            sys.exit('--track needs comma-separated release slugs, e.g. --track claude-sonnet-5-6,claude-opus-5-6')
         slugs = tuple(s.strip() for s in argv[i].split(',') if s.strip())
         if not slugs:
             sys.exit('--track cannot be empty')

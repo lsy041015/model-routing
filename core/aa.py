@@ -2,7 +2,8 @@
 
 Edit only core/aa.py; `python3 core/sync.py` copies it into each plugin's scripts/.
 AA has no public API: the data sits in an escaped RSC payload in each model page,
-so a page-format change shows up as "no records found", never as wrong numbers.
+so a page-format change shows up as "no records found", and a renamed metric as an
+"empty for every variant" warning (pick() would read the gap as 0).
 """
 import json, re, urllib.request
 
@@ -74,9 +75,9 @@ def row(o):
     return {
         'model': o['release']['slug'], 'effort': (g('effort') or {}).get('slug'),
         'intelligence': r(g('intelligenceIndex'), 1),
-        'terminal_bench': r(g('terminalBench40')), 'scicode': r(g('scicode')),
-        'long_context': r(g('lcr')), 'automation': r(g('automationBenchPartialScore')),
-        'gdpval': r(g('gdpvalNormalized')), 'hle': r(g('hle')), 'critpt': r(g('critpt')),
+        'terminal_bench': r(g('terminalBench41')), 'scicode': r(g('scicode')),
+        'long_context': r(g('lcr')), 'automation': r(g('automationbenchPartialScore')),
+        'gdpval': r(g('gdpval'), 0), 'hle': r(g('hle')), 'critpt': r(g('critpt')),
         'hallucination': r(g('omniscienceHallucinationRate')),
         'price_in': g('price1mInputTokens'), 'price_out': g('price1mOutputTokens'),
         'cost_per_task': r(cost.get('total')),
@@ -125,6 +126,9 @@ def refresh(db_path, track, prefix, argv):
     if not recs:
         sys.exit('no records found; AA page format changed, %s left untouched' % db_path)
     rows = {k: row(o) for k, o in recs.items()}
+    empty = [c for c in next(iter(rows.values())) if all(v[c] is None for v in rows.values())]
+    if empty:
+        print('WARNING: empty for every variant, AA may have renamed the field:', ', '.join(empty))
     mark_dominated(rows)
     rows = dict(sorted(rows.items(), key=lambda kv: (kv[1]['model'], EFFORT.get(kv[1]['effort'], 9))))
     print(f"{'variant':30} II    TB    $/task s/task hallu dominated_by")

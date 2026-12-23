@@ -18,23 +18,22 @@
 | 등급 | 쓰는 곳 | Claude Code | Codex |
 |---|---|---|---|
 | 탐색 | 파일, 심볼, 설정, 로그 찾기 | `scout` haiku / low | `scout` terra / low |
-| 읽기 | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실 뽑기 | `reader` haiku / high | `reader` terra / high |
+| 읽기 | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실 뽑기 | `reader` sonnet / low | `reader` terra / high |
 | 도구 조사 | 메일·채팅·드라이브, 여러 웹 페이지 조사 | `extractor` sonnet / medium | `extractor` sol / medium |
-| Standard | 테스트 있는 2-5개 파일 수정·리뷰 | `implementer`, `reviewer-lite` sonnet / high | `implementer`, `reviewer-lite` terra / high |
+| Standard | 테스트 있는 2-5개 파일 수정·리뷰 | `implementer`, `reviewer-lite` sonnet / medium | `implementer`, `reviewer-lite` terra / high |
 | Hard | 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 시각 결과물, 장비로 가는 값을 바꾸는 변경 | `implementer-hard`, `reviewer` opus / medium (실패하면 high, 그다음 xhigh) | `implementer-hard`, `reviewer` sol / medium (실패하면 sol / high) |
-| Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect` fable / medium, 리뷰는 `reviewer`에 `model: "fable"` | `implementer-high`, `reviewer-high` sol / high |
-| Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
+| Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect`, `reviewer` opus / high (실패하면 xhigh) | `implementer-high`, `reviewer-high` sol / high |
+| Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard` opus / high (실패하면 xhigh), 리뷰는 `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
 | 승급 | 구현만: 같은 작업에서 체인의 마지막 선택이 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
 
 승급은 이렇게 해요. 실패하면 먼저 같은 워커에게 한 번 더 고치게 해요. 그래도 안 되면 다음 단계로 올리고,
 끝까지 안 되면 멈추고 사용자에게 알려요.
 
 - Claude 구현 Hard: opus medium → high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
-- Claude 구현 Architecture: `architect` fable / medium → 두 번 실패하면 `critical` fable / high(같은 모델에서 추론강도만 올림)
-- Claude 구현 Critical·Hardware: opus xhigh → 두 번 실패하면 `critical` fable / high
-- Claude 리뷰: `reviewer-lite` sonnet / high → `reviewer` opus / medium → high → xhigh → `reviewer`에 `model: "fable"`, `effort: "high"` → 멈춤
+- Claude 구현 Architecture(`architect`)와 Critical·Hardware(`implementer-hard`): opus high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
+- Claude 리뷰: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer`에 `model: "fable"`, `effort: "high"` → 멈춤
 - Claude Critical·Hardware 리뷰: `reviewer` xhigh → fable high → 멈춤
-- Claude Architecture 리뷰: `reviewer`에 `model: "fable"`, `effort: "medium"` → high → 멈춤
+- Claude Architecture 리뷰: `reviewer` high → xhigh → fable high → 멈춤
 - Codex 구현: terra high → sol medium → sol high(`implementer-high`, Architecture 첫 선택) → `astra-hard` astra / high → 두 번 실패하면 `architect` astra / xhigh
 - Codex 구현 Critical·Hardware: `astra-hard` → 두 번 실패하면 `architect`
 - Codex 리뷰: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high(Architecture 리뷰 첫 선택) → `reviewer-critical` astra / high(읽기 전용, Critical·Hardware 리뷰 첫 선택) → 멈춤
@@ -42,15 +41,16 @@
 리뷰는 끝까지 읽기 전용 에이전트 안에서만 올려요. 쓰기 권한이 있는 `architect`, `critical`, `astra-hard`에는
 리뷰를 보내지 않아요.
 
-Standard부터 Critical까지는 품질 하한을 넘는 변형 중 가장 싼 것을 골라요. 하한은 Standard가 Terminal-Bench 0.40,
-Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59예요. 값이 같으면 빠른 쪽을 고르고,
+Standard부터 Critical까지는 품질 하한을 넘는 변형 중 가장 싼 것을 골라요. Claude 하한은 Standard가
+Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이 Terminal-Bench 0.67이에요. Codex는 저장된
+숫자가 이전 지수 기준이라 0.40, 0.50, 54, 0.59를 그대로 써요. 값이 같으면 빠른 쪽을 고르고,
 `max`는 고르지 않아요. `scripts/refresh.py --pick`을 돌리면 저장된 숫자로 다시 계산해요.
 
 ### Hardware 프로필 (기본은 꺼져 있어요)
 
 | 등급 | 쓰는 곳 | Claude Code | Codex |
 |---|---|---|---|
-| Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / xhigh, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 읽기 전용 `reviewer-critical` astra / high가 리뷰 |
+| Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / high, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 읽기 전용 `reviewer-critical` astra / high가 리뷰 |
 | 승급 | 구현만: Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
 | 리뷰 승급 | 리뷰가 부실해서 한 번 보완한 뒤에도 부족할 때 | `reviewer`에 `model: "fable"`, `effort: "high"` | 없음: `reviewer-critical`에서 멈춤 |
 
@@ -111,15 +111,15 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 
 만들면서 신경 쓴 것도 몇 가지 있어요.
 
-- 숫자는 모두 AA 기준이에요. Claude Opus xhigh는 high보다 작업당 1.75배 비싸요($6.05 vs $3.47). 그런데
-  Terminal-Bench는 0.03만 높아요(0.596 vs 0.566). 그래서 xhigh는 Critical의 첫 선택으로만 쓰고, Hard는
-  medium과 high가 실패했을 때만 xhigh까지 올려요.
-- Architecture는 Fable medium에 보내요. 지능 지수는 Opus xhigh와 비슷한데(56.4 vs 57.4) 더 싸고($3.80 vs $6.05)
-  빨라요.
+- 숫자는 모두 AA 기준이에요. Claude Opus 5.6 xhigh는 high보다 작업당 1.6배 비싸요($3.48 vs $2.20). 그런데
+  Terminal-Bench는 0.01만 높아요(0.687 vs 0.677). 그래서 구현은 high까지 실패했을 때만 xhigh로 올리고,
+  마지막 확인인 Critical·Hardware 리뷰만 xhigh에서 시작해요.
+- Architecture는 Opus high에 보내요. Fable medium보다 지능 지수가 높고(61.2 vs 53.5) 작업당 비용은 절반이에요
+  ($2.20 vs $4.61).
 - Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.419, $0.26)로 내려가요. Hard는 sol medium,
   Architecture는 sol high(지능 지수 54.9, $0.56), Critical은 astra high예요. Hard가 막히면 sol high로 올려요.
-- 추출과 요약은 환각률이 낮은 모델에 보냈어요. Haiku high가 0.389, Codex terra high가 0.370이고, Opus는
-  0.64~0.67이에요.
+- 읽기는 Sonnet low에 보내요. Haiku high보다 3배 빠르고(158초 vs 481초) 환각률은 조금 높아요(0.417 vs 0.389).
+  Codex는 환각률이 낮은 terra high(0.370)를 써요.
 - Critical은 변경이 운영에 닿는 경우만이에요. 장비 제어는 Hardware 프로필로 따로 뺐어요. 장비를 다루지 않는
   사람에게는 필요 없는 규칙이라 기본은 꺼 뒀어요. 켜도 시뮬레이션, 로컬 벤치마크, 측정(로그·녹화·시뮬레이션
   결과), UI 스타일링은 Hard로 남아요. 꺼 둬도 장비로 가는 값을 바꾸면 최소 Hard예요.
@@ -142,17 +142,17 @@ Hard가 0.50, Architecture가 지능 지수 54, Critical이 Terminal-Bench 0.59�
 |---|---|---|---|
 | `scout` | haiku | low | 파일, 심볼, 호출처, 설정값, 로그 찾기 (읽기 전용) |
 | `classifier` | haiku | medium | 짧은 항목 여러 개 분류, 태깅, 필드 추출 |
-| `reader` | haiku | high | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실이나 요약 |
+| `reader` | sonnet | low | 파일, 로그, 붙여 넣은 문서, URL 하나에서 사실이나 요약 |
 | `extractor` | sonnet | medium | 메일, 채팅, 드라이브, 여러 웹 페이지 조사 (읽기 전용) |
-| `implementer` | sonnet | high | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
-| `reviewer-lite` | sonnet | high | Standard 리뷰, 수정 없음 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
+| `implementer` | sonnet | medium | Standard 수정: 2-5개 파일, 명확한 스펙, 테스트 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
+| `reviewer-lite` | sonnet | medium | Standard 리뷰, 수정 없음 (장비로 가는 값을 바꾸는 변경은 안 받아요) |
 | `writer` | sonnet | high | 문서, 슬라이드, 스프레드시트, 보고서 |
-| `implementer-hard` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 xhigh부터) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 작은 마이그레이션, UI·3D·CAD, 장비로 가는 값 |
-| `reviewer` | opus | medium (실패하면 high, 그다음 xhigh, 그다음 `model: "fable"` high, Critical·Hardware는 xhigh부터) | Hard·Critical 리뷰, 감사, 버그 찾기, 수정 없음. Architecture 리뷰는 `model: "fable"`, `effort: "medium"`로 |
+| `implementer-hard` | opus | medium (실패하면 high, 그다음 xhigh, Critical·Hardware는 high부터) | Hard 수정: 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 작은 마이그레이션, UI·3D·CAD, 장비로 가는 값 |
+| `reviewer` | opus | medium (실패하면 high, 그다음 xhigh, 그다음 `model: "fable"` high, Critical·Hardware는 xhigh부터) | Hard·Critical 리뷰, 감사, 버그 찾기, 수정 없음. Architecture 리뷰는 `effort: "high"`부터 |
 | `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업, 렌더 결과 확인 |
-| `architect` | fable | medium | Architecture 구현 첫 선택: 대형 리팩터, 마이그레이션, 다단계 구조 변경. 읽기 전용 계획·조사는 `researcher`, 리뷰는 `reviewer` |
-| `researcher` | fable | medium | 읽기 전용 아키텍처 계획·설계 트레이드오프, 깊은 조사·정량 분석(수정·리뷰 안 함) |
-| `critical` | fable | high | 구현 승급만: Opus xhigh(Hard, Critical·Hardware)나 `architect`가 두 번 실패한 뒤에만. 리뷰는 안 해요 |
+| `architect` | opus | high (실패하면 xhigh) | Architecture 구현 첫 선택: 대형 리팩터, 마이그레이션, 다단계 구조 변경. 읽기 전용 계획·조사는 `researcher`, 리뷰는 `reviewer` |
+| `researcher` | opus | high | 읽기 전용 아키텍처 계획·설계 트레이드오프, 깊은 조사·정량 분석(수정·리뷰 안 함) |
+| `critical` | fable | high | 구현 승급만: `implementer-hard`나 `architect`가 xhigh에서 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | opus | medium | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## Codex CLI

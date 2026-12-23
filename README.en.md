@@ -18,36 +18,36 @@ its own vendor's models; the session defaults, difficulty scale, delegation chec
 | Tier | Used for | Claude Code | Codex |
 |---|---|---|---|
 | Lookup | find files, symbols, config, log lines | `scout` haiku / low | `scout` terra / low |
-| Read | facts from files, logs, pasted docs, one URL | `reader` haiku / high | `reader` terra / high |
+| Read | facts from files, logs, pasted docs, one URL | `reader` sonnet / low | `reader` terra / high |
 | Tool loops | facts via mail, chat, drive or many web pages | `extractor` sonnet / medium | `extractor` sol / medium |
-| Standard | 2-5 file change or review with tests | `implementer`, `reviewer-lite` sonnet / high | `implementer`, `reviewer-lite` terra / high |
+| Standard | 2-5 file change or review with tests | `implementer`, `reviewer-lite` sonnet / medium | `implementer`, `reviewer-lite` terra / high |
 | Hard | unknown cause, concurrency, cross-module, no tests, performance, visual output, changes to what reaches a device | `implementer-hard`, `reviewer` opus / medium (then high, then xhigh) | `implementer-hard`, `reviewer` sol / medium (then sol / high) |
-| Architecture | architecture decisions, major refactors, schema or data migrations | `architect` fable / medium; reviews: `reviewer` with `model: "fable"` | `implementer-high`, `reviewer-high` sol / high |
-| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard`, `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
+| Architecture | architecture decisions, major refactors, schema or data migrations | `architect`, `reviewer` opus / high (then xhigh) | `implementer-high`, `reviewer-high` sol / high |
+| Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard` opus / high (then xhigh); reviews: `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
 | Escalation | implementation only, after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
 
 The escalation chains. Each step comes after one fix round on the same worker; when the end of a chain fails, stop and report to
 the user.
 
 - Claude implementation, Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
-- Claude implementation, Architecture: `architect` fable / medium → after two failed rounds, `critical` fable / high (an effort step on the same model)
-- Claude implementation, Critical / Hardware: opus xhigh → after two failures, `critical` fable / high
-- Claude reviews: `reviewer-lite` sonnet / high → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Critical / Hardware reviews start at `reviewer` xhigh, then fable high, then stop. Architecture reviews: `reviewer` with `model: "fable"`, `effort: "medium"` → high → stop
+- Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high → xhigh → after xhigh failed twice, `critical` fable / high
+- Claude reviews: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh
 - Codex implementation: terra high → sol medium → sol high (`implementer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
 - Codex implementation, Critical / Hardware: `astra-hard` → after two failures, `architect`
 - Codex reviews: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high (also the Architecture review pick) → `reviewer-critical` astra / high (read-only, also the first pick for Critical / Hardware reviews) → stop
 
 Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
 
-Standard through Critical use the cheapest variant at or above a quality floor: Terminal-Bench 0.40 for Standard, 0.50 for Hard,
-Intelligence Index 54 for Architecture, Terminal-Bench 0.59 for Critical. Ties go to the faster one, and `max` is never picked.
+Standard through Critical use the cheapest variant at or above a quality floor: for Claude, Terminal-Bench 0.50 for Standard,
+0.65 for Hard, Intelligence Index 60 for Architecture, Terminal-Bench 0.67 for Critical. Codex keeps 0.40, 0.50, 54 and 0.59 because
+its stored numbers come from the earlier index version. Ties go to the faster one, and `max` is never picked.
 `scripts/refresh.py --pick` recomputes the picks from the stored numbers.
 
 ### Hardware profile (off by default)
 
 | Tier | Used for | Claude Code | Codex |
 |---|---|---|---|
-| Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / xhigh, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
+| Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / high, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
 | Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
 | Review escalation | after a thin review still falls short following one follow-up | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
 
@@ -105,12 +105,13 @@ What it does:
 
 A few things I paid attention to:
 
-- Every number is from AA. Claude Opus xhigh costs 1.75x high per task ($6.05 vs $3.47) for +0.03 Terminal-Bench (0.596 vs 0.566),
-  so xhigh is the Critical first pick and Hard work reaches it only after medium and high failed. Architecture goes to Fable medium: about the same Intelligence Index as Opus xhigh (56.4 vs
-  57.4), cheaper ($3.80 vs $6.05) and faster.
+- Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
+  so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
+  goes to Opus high: a higher Intelligence Index than Fable medium (61.2 vs 53.5) at half the cost ($2.20 vs $4.61).
 - On Codex the floors move Standard down to terra high (Terminal-Bench 0.419, $0.26), Hard to sol medium, Architecture to sol high
   (Intelligence Index 54.9, $0.56) and Critical to astra high. A stuck Hard task moves to sol high.
-- Extraction and summaries go where hallucination is low: Haiku high 0.389, Codex terra high 0.370, versus 0.64-0.67 for Opus.
+- Reading goes to Sonnet low: 3x faster than Haiku high (158 s vs 481 s) at a slightly higher hallucination rate (0.417 vs 0.389).
+  Codex uses terra high, where hallucination is low (0.370).
 - "Critical" means the change itself reaches production. Device control moved into the Hardware profile; most people don't need it,
   so it is off by default, and even when on, simulation, local benchmarks, measurement of logs, recordings or simulation output, and UI
   styling stay Hard. Even when off, a change to what reaches a device is at least Hard.
@@ -133,17 +134,17 @@ Branches `core`, `claude` and `codex` are snapshots from the initial build; `mai
 |---|---|---|---|
 | `scout` | haiku | low | find files, symbols, call sites, config values, log lines (read-only) |
 | `classifier` | haiku | medium | classify, tag, route or extract fields from many short items |
-| `reader` | haiku | high | facts or a summary from files, logs, pasted docs, one known URL |
+| `reader` | sonnet | low | facts or a summary from files, logs, pasted docs, one known URL |
 | `extractor` | sonnet | medium | facts via mail, chat, drive or many web pages; repeated investigation (read-only) |
-| `implementer` | sonnet | high | Standard change: 2-5 files, clear spec, tests (not changes to what reaches a device) |
-| `reviewer-lite` | sonnet | high | Standard review, no edits (not changes to what reaches a device) |
+| `implementer` | sonnet | medium | Standard change: 2-5 files, clear spec, tests (not changes to what reaches a device) |
+| `reviewer-lite` | sonnet | medium | Standard review, no edits (not changes to what reaches a device) |
 | `writer` | sonnet | high | documents, slides, spreadsheets, reports |
-| `implementer-hard` | opus | medium (then high, then xhigh; Critical / Hardware start at xhigh) | Hard change: unknown cause, concurrency, cross-module, no tests, performance, small migrations, UI / 3D / CAD, changes to what reaches a device |
-| `reviewer` | opus | medium (then high, then xhigh, then `model: "fable"` high; Critical / Hardware start at xhigh) | Hard and Critical review, audit or bug hunt, no edits; Architecture reviews with `model: "fable"`, `effort: "medium"` |
+| `implementer-hard` | opus | medium (then high, then xhigh; Critical / Hardware start at high) | Hard change: unknown cause, concurrency, cross-module, no tests, performance, small migrations, UI / 3D / CAD, changes to what reaches a device |
+| `reviewer` | opus | medium (then high, then xhigh, then `model: "fable"` high; Critical / Hardware start at xhigh) | Hard and Critical review, audit or bug hunt, no edits; Architecture reviews start at `effort: "high"` |
 | `vision` | opus | medium | browser, computer use, screenshot- or image-heavy loops, checking rendered output |
-| `architect` | fable | medium | Architecture implementation first pick: major refactors, migrations, multi-step architectural changes; read-only planning/research goes to `researcher`, reviews to `reviewer` |
-| `researcher` | fable | medium | read-only architecture planning, design trade-offs, deep research and quantitative analysis; no edits or code reviews |
-| `critical` | fable | high | implementation escalation only: after Opus xhigh (Hard, Critical / Hardware) or `architect` failed twice; no reviews |
+| `architect` | opus | high (then xhigh) | Architecture implementation first pick: major refactors, migrations, multi-step architectural changes; read-only planning/research goes to `researcher`, reviews to `reviewer` |
+| `researcher` | opus | high | read-only architecture planning, design trade-offs, deep research and quantitative analysis; no edits or code reviews |
+| `critical` | fable | high | implementation escalation only: after `implementer-hard` or `architect` failed twice at xhigh; no reviews |
 | main session | opus | medium | Easy 1-2 file changes, planning, final verification |
 
 ## Codex CLI

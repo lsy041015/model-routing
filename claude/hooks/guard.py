@@ -78,7 +78,7 @@ def evaluate(payload):
             if agent in WRITE_AGENTS and MODE_REVIEW_RE.search(prompt):
                 return 'deny', (
                     f'model-routing: reviews never go to write-capable agent "{agent}". '
-                    'Use read-only reviewer (or reviewer-lite for Standard; reviewer with model="fable" for Architecture).'
+                    'Use read-only reviewer (or reviewer-lite for Standard; reviewer with effort="high" for Architecture).'
                 )
             if agent in READONLY_AGENTS and MODE_IMPLEMENT_RE.search(prompt):
                 return 'deny', (

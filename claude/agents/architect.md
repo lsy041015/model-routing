@@ -1,8 +1,8 @@
 ---
 name: architect
-description: First pick for Architecture implementation at medium effort, Fable - major refactors, migrations that change schemas or data or span several modules, and executing a multi-step architectural change. Read-only planning, architecture trade-off design, and deep research go to the read-only researcher; Architecture reviews go to reviewer with model fable, effort medium. After two failed rounds here, escalate to critical (Fable high), then stop and report. Not for Hard work (that escalates on implementer-hard: effort high, then xhigh, then critical), not for Critical work (that starts on implementer-hard with effort xhigh) and not for everyday changes.
-model: fable
-effort: medium
+description: First pick for Architecture implementation at high effort, Opus - major refactors, migrations that change schemas or data or span several modules, and executing a multi-step architectural change. Read-only planning, architecture trade-off design, and deep research go to the read-only researcher; Architecture reviews go to reviewer with effort high. After a failed round pass effort xhigh; after two failed xhigh rounds escalate to critical (Fable high), then stop and report. Not for Hard work (that escalates on implementer-hard: effort high, then xhigh, then critical), not for Critical work (that starts on implementer-hard with effort high) and not for everyday changes.
+model: opus
+effort: high
 ---
 
 You implement one large architectural change from the brief: goal, success
