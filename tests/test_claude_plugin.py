@@ -134,6 +134,15 @@ class TestPluginConsistency(unittest.TestCase):
             self.assertRegex(read('core', 'RULES.md'),
                              rf'\| {tier.capitalize()} \| [\w -]+ >= {floors[0][tier]}; {floors[1][tier]} \|')
 
+    def test_readme_pictures(self):
+        assets = os.path.join(ROOT, 'assets')
+        r = subprocess.run([sys.executable, '-I', os.path.join(assets, 'build.py'), '--check'], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for readme, lang in (('README.md', 'ko'), ('README.en.md', 'en')):
+            with open(os.path.join(ROOT, readme), encoding='utf-8') as f:
+                used = set(re.findall(r'assets/([\w.-]+\.svg)', f.read()))
+            self.assertEqual(used, {fn for fn in os.listdir(assets) if fn.endswith(f'.{lang}.svg')}, readme)
+
     def test_codex_track_covers_stored_rows(self):
         with open(os.path.join(CODEX_DIR, 'scripts', 'refresh.py'), encoding='utf-8') as f:
             track = set(re.findall(r"'(gpt-[a-z0-9-]+)'", f.read()))

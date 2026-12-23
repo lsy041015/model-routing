@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 362" width="880" height="362" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">The life of one delegated task</title>
+<desc id="b">1. Agree: Goal, success criteria, Non-goals, Allowed files, Check command; 2. Delegate: On the model that fits, Names files and range, Report with path:line; 3. Check: Read the diff, Run the full checks once; 3. Review: By an agent that did not, write it. It cannot edit; 4. Clear: /clear when done, The next task starts, in a light session</desc>
+<rect x="0.5" y="0.5" width="879" height="361" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">The life of one delegated task</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">No check command, no delegation. Check and review run at the same time.</text>
+<rect x="28" y="100" width="184" height="212" rx="10" fill="#241a14" stroke="#4a392e"/><path d="M42 100H198" fill="none" stroke="#8d7d72" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M42 100H198" fill="none" stroke="#8d7d72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="42" y="132" font-size="16" fill="#f7efe9" font-weight="700">1. Agree</text><text x="42" y="296" font-size="12" fill="#c2b2a6">Main session</text>
+<text x="42" y="160" font-size="13" fill="#f7efe9">Goal, success criteria</text>
+<text x="42" y="182" font-size="13" fill="#f7efe9">Non-goals</text>
+<text x="42" y="204" font-size="13" fill="#f7efe9">Allowed files</text>
+<text x="42" y="226" font-size="13" fill="#f7efe9">Check command</text>
+<rect x="241" y="100" width="184" height="212" rx="10" fill="#241a14" stroke="#4a392e"/><path d="M255 100H411" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M255 100H411" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="255" y="132" font-size="16" fill="#f7efe9" font-weight="700">2. Delegate</text><text x="255" y="296" font-size="12" fill="#c2b2a6">Main → implementer</text>
+<text x="255" y="160" font-size="13" fill="#f7efe9">On the model that fits</text>
+<text x="255" y="182" font-size="13" fill="#f7efe9">Names files and range</text>
+<text x="255" y="204" font-size="13" fill="#f7efe9">Report with path:line</text>
+<rect x="454" y="100" width="184" height="98" rx="10" fill="#241a14" stroke="#4a392e"/><path d="M468 100H624" fill="none" stroke="#8d7d72" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M468 100H624" fill="none" stroke="#8d7d72" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="468" y="127" font-size="15" fill="#f7efe9" font-weight="700">3. Check</text><text x="626" y="127" font-size="12" fill="#c2b2a6" text-anchor="end">Main session</text>
+<text x="468" y="153" font-size="13" fill="#f7efe9">Read the diff</text>
+<text x="468" y="175" font-size="13" fill="#f7efe9">Run the full checks once</text>
+<rect x="454" y="214" width="184" height="98" rx="10" fill="#241a14" stroke="#4a392e"/><path d="M468 214H624" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M468 214H624" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="468" y="241" font-size="15" fill="#f7efe9" font-weight="700">3. Review</text><text x="626" y="241" font-size="12" fill="#c2b2a6" text-anchor="end">Reviewer</text>
+<text x="468" y="267" font-size="13" fill="#f7efe9">By an agent that did not</text>
+<text x="468" y="289" font-size="13" fill="#f7efe9">write it. It cannot edit</text>
+<rect x="667" y="100" width="184" height="212" rx="10" fill="#241a14" stroke="#4a392e"/><path d="M681 100H837" fill="none" stroke="#f7efe9" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M681 100H837" fill="none" stroke="#f7efe9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="681" y="132" font-size="16" fill="#f7efe9" font-weight="700">4. Clear</text><text x="681" y="296" font-size="12" fill="#c2b2a6">You</text>
+<text x="681" y="160" font-size="13" fill="#f7efe9">/clear when done</text>
+<text x="681" y="182" font-size="13" fill="#f7efe9">The next task starts</text>
+<text x="681" y="204" font-size="13" fill="#f7efe9">in a light session</text>
+<path d="M216 206L237 206" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="237,206 230.0,202.2 230.0,209.8" fill="#8d7d72"/>
+<path d="M429 206L450 206" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="450,206 443.0,202.2 443.0,209.8" fill="#8d7d72"/>
+<path d="M642 206L663 206" fill="none" stroke="#8d7d72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="663,206 656.0,202.2 656.0,209.8" fill="#8d7d72"/>
+<path d="M546.0 316V338H333.0" fill="none" stroke="#f0716c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M333 338L333 317" fill="none" stroke="#f0716c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polygon points="333,317 329.2,324.0 336.8,324.0" fill="#f0716c"/>
+<text x="560" y="343" font-size="13" fill="#c2b2a6">Problem found: one fix, then one step up</text>
+</svg>

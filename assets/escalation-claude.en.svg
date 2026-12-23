@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 510" width="880" height="510" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">One step up per failure: Claude Code</title>
+<desc id="b">implementer Sonnet 5.6 medium &gt; implementer-hard Opus 5.6 medium &gt; implementer-hard / architect Opus 5.6 high &gt; implementer-hard / architect Opus 5.6 xhigh &gt; critical Fable 5.2 high</desc>
+<rect x="0.5" y="0.5" width="879" height="509" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">One step up per failure: Claude Code</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">Start at the ▶ mark. After a failure the same agent gets one fix, then the work moves one step right.</text>
+<text x="28" y="108" font-size="15" fill="#f7efe9" font-weight="700">Implementation</text>
+<rect x="28" y="204" width="138" height="70" fill="#241a14"/><path d="M30 204H164" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M30 204H164" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="229" font-size="14" fill="#f7efe9" font-weight="700">Sonnet medium</text><text x="40" y="249" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer</text>
+<path d="M40 181l8 5l-8 5z" fill="#f7efe9"/><text x="54" y="190" font-size="12" fill="#f7efe9">Standard</text>
+<rect x="172" y="188" width="138" height="86" fill="#241a14"/><path d="M174 188H308" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M174 188H308" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="213" font-size="14" fill="#f7efe9" font-weight="700">Opus medium</text><text x="184" y="233" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text>
+<path d="M184 165l8 5l-8 5z" fill="#f7efe9"/><text x="198" y="174" font-size="12" fill="#f7efe9">Hard</text>
+<rect x="316" y="172" width="138" height="102" fill="#241a14"/><path d="M318 172H452" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M318 172H452" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="328" y="197" font-size="14" fill="#f7efe9" font-weight="700">Opus high</text><text x="328" y="217" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text><text x="328" y="234" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text>
+<path d="M328 149l8 5l-8 5z" fill="#f7efe9"/><text x="342" y="158" font-size="12" fill="#f7efe9">Critical · Hardware</text>
+<path d="M328 129l8 5l-8 5z" fill="#f7efe9"/><text x="342" y="138" font-size="12" fill="#f7efe9">Architecture</text>
+<rect x="460" y="156" width="138" height="118" fill="#241a14"/><path d="M462 156H596" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M462 156H596" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="472" y="181" font-size="14" fill="#f7efe9" font-weight="700">Opus xhigh</text><text x="472" y="201" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text><text x="472" y="218" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text>
+<rect x="604" y="140" width="138" height="134" fill="#241a14"/><path d="M606 140H740" fill="none" stroke="#ffd9bf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M606 140H740" fill="none" stroke="#ffd9bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="616" y="165" font-size="14" fill="#f7efe9" font-weight="700">Fable high</text><text x="616" y="185" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">critical</text>
+<text x="616" y="246" font-size="12" fill="#f2b84b">once Opus xhigh</text>
+<text x="616" y="263" font-size="12" fill="#f2b84b">has failed twice</text>
+<rect x="748" y="204" width="104" height="70" rx="8" fill="#241a14" stroke="#f0716c"/>
+<text x="762" y="233" font-size="13" fill="#f7efe9">Stop and</text>
+<text x="762" y="253" font-size="13" fill="#f7efe9">report</text>
+<text x="28" y="320" font-size="15" fill="#f7efe9" font-weight="700">Review (read-only agents all the way)</text>
+<rect x="28" y="416" width="138" height="70" fill="#241a14"/><path d="M30 416H164" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M30 416H164" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="441" font-size="14" fill="#f7efe9" font-weight="700">Sonnet medium</text><text x="40" y="461" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer-lite</text>
+<path d="M40 393l8 5l-8 5z" fill="#f7efe9"/><text x="54" y="402" font-size="12" fill="#f7efe9">Standard</text>
+<rect x="172" y="400" width="138" height="86" fill="#241a14"/><path d="M174 400H308" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M174 400H308" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="184" y="425" font-size="14" fill="#f7efe9" font-weight="700">Opus medium</text><text x="184" y="445" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer</text>
+<path d="M184 377l8 5l-8 5z" fill="#f7efe9"/><text x="198" y="386" font-size="12" fill="#f7efe9">Hard</text>
+<rect x="316" y="384" width="138" height="102" fill="#241a14"/><path d="M318 384H452" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M318 384H452" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="328" y="409" font-size="14" fill="#f7efe9" font-weight="700">Opus high</text><text x="328" y="429" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer</text>
+<path d="M328 361l8 5l-8 5z" fill="#f7efe9"/><text x="342" y="370" font-size="12" fill="#f7efe9">Architecture</text>
+<rect x="460" y="368" width="138" height="118" fill="#241a14"/><path d="M462 368H596" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M462 368H596" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="472" y="393" font-size="14" fill="#f7efe9" font-weight="700">Opus xhigh</text><text x="472" y="413" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer</text>
+<path d="M472 345l8 5l-8 5z" fill="#f7efe9"/><text x="486" y="354" font-size="12" fill="#f7efe9">Critical · Hardware</text>
+<rect x="604" y="352" width="138" height="134" fill="#241a14"/><path d="M606 352H740" fill="none" stroke="#ffd9bf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M606 352H740" fill="none" stroke="#ffd9bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="616" y="377" font-size="14" fill="#f7efe9" font-weight="700">Fable high</text><text x="616" y="397" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer</text>
+<rect x="748" y="416" width="104" height="70" rx="8" fill="#241a14" stroke="#f0716c"/>
+<text x="762" y="445" font-size="13" fill="#f7efe9">Stop and</text>
+<text x="762" y="465" font-size="13" fill="#f7efe9">report</text>
+</svg>

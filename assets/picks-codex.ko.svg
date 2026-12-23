@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 608" width="880" height="608" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
+<title id="a">등급별 모델 고르기: Codex CLI</title>
+<desc id="b">Standard: gpt-6-1-terra-high; Hard: gpt-6-2-sol-medium; Architecture: gpt-6-2-sol-high; Critical: gpt-6-3-astra-high</desc>
+<rect x="0.5" y="0.5" width="879" height="607" rx="16" fill="#17110d" stroke="#4a392e"/>
+<text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">등급별 모델 고르기: Codex CLI</text>
+<text x="28" y="69" font-size="14" fill="#c2b2a6">점선(품질 하한)을 넘는 것 중 가장 왼쪽, 곧 가장 싼 것을 골라요. 세로축은 코딩 시험 Terminal-Bench 점수예요.</text>
+<path d="M72 446.5H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="450.462" font-size="12" fill="#c2b2a6" text-anchor="end">0.2</text>
+<path d="M72 384.9H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="388.923" font-size="12" fill="#c2b2a6" text-anchor="end">0.3</text>
+<path d="M72 323.4H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="327.385" font-size="12" fill="#c2b2a6" text-anchor="end">0.4</text>
+<path d="M72 261.8H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="265.846" font-size="12" fill="#c2b2a6" text-anchor="end">0.5</text>
+<path d="M72 200.3H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="204.308" font-size="12" fill="#c2b2a6" text-anchor="end">0.6</text>
+<path d="M72 138.8H852" fill="none" stroke="#2e231c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="142.769" font-size="12" fill="#c2b2a6" text-anchor="end">0.7</text>
+<path d="M72 508H852" fill="none" stroke="#4a392e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="158.521" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$0.1</text>
+<text x="275.923" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$0.2</text>
+<text x="431.119" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$0.5</text>
+<text x="548.521" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$1</text>
+<text x="665.923" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$2</text>
+<text x="821.119" y="528" font-size="12" fill="#c2b2a6" text-anchor="middle">$5</text>
+<text x="462" y="550" font-size="13" fill="#c2b2a6" text-anchor="middle">작업당 비용 (USD, 로그 눈금)</text>
+<path d="M72 323.4H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="316.385" font-size="12" fill="#c2b2a6">Standard 하한 0.40</text>
+<path d="M72 261.8H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="277.846" font-size="12" fill="#c2b2a6">Hard 하한 0.50</text>
+<path d="M72 188.0H852" fill="none" stroke="#c2b2a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" opacity=".7"/><text x="80" y="181" font-size="12" fill="#c2b2a6">Critical 하한 0.62</text>
+<path d="M116.4 476.0L279.3 373.8L351.2 305.5L416.6 283.4" fill="none" stroke="#d9682a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="116.4" cy="476.0" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<circle cx="279.3" cy="373.8" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<circle cx="416.6" cy="283.4" r="5" fill="#d9682a" stroke="#17110d" stroke-width="2"/>
+<text x="428.628" y="288.385" font-size="13" fill="#c2b2a6">GPT-6.1 Terra</text>
+<path d="M292.1 336.3L422.1 240.3L475.0 212.0L495.9 230.5" fill="none" stroke="#ff9a5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="292.1" cy="336.3" r="5" fill="#ff9a5c" stroke="#17110d" stroke-width="2"/>
+<circle cx="495.9" cy="230.5" r="5" fill="#ff9a5c" stroke="#17110d" stroke-width="2"/>
+<text x="507.912" y="244.462" font-size="13" fill="#c2b2a6">GPT-6.2 Sol</text>
+<path d="M396.7 271.1L580.1 196.6L696.2 175.1L754.1 159.1" fill="none" stroke="#ffd9bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="396.7" cy="271.1" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<circle cx="580.1" cy="196.6" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<circle cx="754.1" cy="159.1" r="5" fill="#ffd9bf" stroke="#17110d" stroke-width="2"/>
+<text x="766.146" y="164.077" font-size="13" fill="#c2b2a6">GPT-6.3 Astra</text>
+<circle cx="351.2" cy="305.5" r="15" fill="#d9682a" opacity=".25"/><circle cx="351.2" cy="305.5" r="8" fill="#d9682a" stroke="#f7efe9" stroke-width="2"/>
+<path d="M351.2 316.5L373.2 337.5" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="373.241" y="351.538" font-size="14" fill="#f7efe9" font-weight="700">Standard: Terra high</text>
+<circle cx="422.1" cy="240.3" r="15" fill="#ff9a5c" opacity=".25"/><circle cx="422.1" cy="240.3" r="8" fill="#ff9a5c" stroke="#f7efe9" stroke-width="2"/>
+<path d="M422.1 229.3L398.1 216.3" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="398.075" y="210.308" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="end">Hard: Sol medium</text>
+<circle cx="475.0" cy="212.0" r="15" fill="#ff9a5c" opacity=".25"/><circle cx="475.0" cy="212.0" r="8" fill="#ff9a5c" stroke="#f7efe9" stroke-width="2"/>
+<path d="M475.0 201.0L465.0 176.0" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="465.035" y="170" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Architecture*: Sol high</text>
+<circle cx="696.2" cy="175.1" r="15" fill="#ffd9bf" opacity=".25"/><circle cx="696.2" cy="175.1" r="8" fill="#ffd9bf" stroke="#f7efe9" stroke-width="2"/>
+<path d="M696.2 164.1L696.2 133.1" fill="none" stroke="#f7efe9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="696.238" y="127.077" font-size="14" fill="#f7efe9" font-weight="700" text-anchor="middle">Critical: Astra high</text>
+<text x="28" y="574" font-size="12" fill="#c2b2a6">선 하나가 모델 하나예요. 점은 low, medium, high, xhigh 순서예요. max는 고르지 않아서 뺐어요.</text>
+<text x="28" y="592" font-size="12" fill="#c2b2a6">* Architecture는 지능 지수 하한 50으로 따로 골라요. 출처: Artificial Analysis, 2026-12-23.</text>
+</svg>
