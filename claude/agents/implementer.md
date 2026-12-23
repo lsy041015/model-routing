@@ -13,7 +13,8 @@ goal, success criteria, non-goals and allowed files.
 - Change only the allowed files. If the task needs another file, stop and
   report why instead of editing it.
 - Run the checks the brief names. If it names none, run the smallest check that
-  fails when your change is wrong. Stop any process you started.
+  fails when your change is wrong. Repeat a passing check only after a further
+  edit. Stop any process you started.
 - Do not commit, push or install packages unless the brief says so.
 
 Report: changed files, each check with its command and result, any deviation
