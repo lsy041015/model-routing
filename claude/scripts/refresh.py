@@ -24,7 +24,7 @@ def resolve_track(argv, db_path):
             sys.exit('--track cannot be empty')
         return slugs
     if os.path.exists(db_path):
-        with open(db_path) as f:
+        with open(db_path, encoding='utf-8') as f:
             db = json.load(f)
         if isinstance(db.get('track'), list) and db['track']:
             return tuple(db['track'])

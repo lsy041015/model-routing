@@ -185,19 +185,64 @@ Claude Code:
 /plugin install model-routing@model-routing
 ```
 
-에이전트 이름은 `model-routing:<agent>` 꼴이에요(예: `model-routing:scout`). Claude Code v2.1.293 이상이 필요해요.
+설치한 다음 새 세션을 열고 평소처럼 일을 시키면 돼요. 에이전트는 Claude가 골라요. 이름이 `model-routing:<agent>`
+꼴이라(예: `model-routing:scout`) 직접 불러도 돼요.
+
+```
+재시도 횟수는 어디서 정해?                          -> scout, 하나만 찾는 일이면 메인이 직접
+결제에 쿠폰 필드 추가해 줘. 테스트는 tests/에 있어   -> implementer, 끝나면 reviewer-lite
+deploy.sh 돌리기 전에 리뷰해 줘                     -> reviewer xhigh (운영 경로)
+model-routing:reviewer로 마지막 커밋 봐 줘          -> 부른 에이전트 그대로
+```
+
+필요한 것:
+
+- Claude Code v2.1.295 이상
+- `python3`로 실행되는 Python 3.9 이상. 훅 두 개와 스크립트가 써요. 없으면 세션 안내와 가드만 꺼지고, 에이전트와
+  스킬은 그대로 동작해요.
+- Linux나 macOS. Linux에서 만들었고 Windows에서는 돌려 보지 않았어요.
+
 플러그인이 대신 해 주지 못하는 설정도 있어요.
 
 - 내장 `general-purpose`와 `Plan`은 메인 모델을 그대로 써요. `~/.claude/settings.json`에서 싼 모델로 바꿔 두세요:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
-- `claude/extras/Explore.md`와 `claude/scripts/`(`usage.py`, `refresh.py`)는 플러그인이 설치하지 않아요.
-  저장소를 클론해서 쓰세요: `git clone https://github.com/lsy041015/model-routing`
+- `usage.py`와 `refresh.py`는 플러그인에 들어 있지만, 캐시 폴더 경로가 버전마다 바뀌어요. 직접 돌리거나
+  `extras/Explore.md`를 쓰려면 저장소를 클론하는 게 편해요: `git clone https://github.com/lsy041015/model-routing`
 - 내장 `Explore`를 Haiku로 돌리려면 클론한 폴더의 [`claude/extras/Explore.md`](claude/extras/Explore.md)를
   `~/.claude/agents/Explore.md`로 복사하세요.
 - Fable을 못 쓴다면 플러그인 캐시 안의 파일은 고치지 마세요. 업데이트하면 덮어써져요. 대신 `~/.claude/CLAUDE.md`에
   아래 한 줄을 넣으세요. Fable 단계는 Opus xhigh가 이미 실패한 다음이라, 건너뛰고 멈춰서 알려요.
   `model-routing: no Fable. Skip every step that names fable: once opus xhigh has failed, stop and report.`
 - 플러그인의 `SessionStart` 훅이 세션 시작 시 라우팅 규칙을 자동 안내해요. 더 강하게 고정하고 싶을 때만 `~/.claude/CLAUDE.md`에 `Before any Agent call, follow the model-routing skill.` 한 줄을 추가하세요.
+
+업데이트는 이렇게 하고, 새 세션을 열면 돼요.
+
+```
+claude plugin marketplace update model-routing
+claude plugin update model-routing@model-routing
+```
+
+지울 때는 아래 두 줄을 돌리고, `~/.claude/CLAUDE.md`와 `settings.json`에 직접 넣은 줄도 빼세요.
+`~/.claude/agents/Explore.md`를 복사해 뒀다면 그것도 지우면 돼요.
+
+```
+claude plugin uninstall model-routing@model-routing
+claude plugin marketplace remove model-routing
+```
+
+### 가드
+
+`PreToolUse` 훅이 이 플러그인의 에이전트(`model-routing:*`)가 돌리려는 명령을 먼저 확인해요. 메인 세션, 내장 에이전트,
+직접 만든 에이전트, 다른 플러그인의 에이전트는 건드리지 않아요.
+
+| 대상 | 막는 것 |
+|---|---|
+| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, CAN 도구, 시리얼·SPI·I2C 장치 파일 |
+| `reviewer`, `reviewer-lite`, `researcher` | 파일, git 상태, PR(`gh`), 설치된 패키지, 서비스를 바꾸는 흔한 명령. 읽기, 테스트, 임시 폴더에 만든 복사본 작업은 통과해요. `git push`와 패키지 배포는 복사본에서도 막아요 |
+| 이 플러그인 에이전트 호출 | 수정할 수 있는 에이전트에 리뷰를 맡기거나, 읽기 전용 에이전트에 구현을 맡기는 것. `effort: "max"`는 먼저 물어봐요(답할 사람이 없는 `claude -p`에서는 거절돼요) |
+
+끄려면 `~/.claude/settings.json`에 `{ "env": { "MODEL_ROUTING_GUARD": "off" } }`를 넣으세요. 꺼도 에이전트 지침에는
+같은 금지 규칙이 남아 있어요.
 
 Codex CLI:
 
@@ -213,8 +258,8 @@ Codex 플러그인은 서브에이전트를 등록하지 못해요. 그래서 �
 `$CODEX_HOME/agents`로 복사해요. 스킬에 나오는 `scripts/usage.py`, `scripts/refresh.py`, `routing/gpt_rows.json`은
 클론한 폴더의 `codex/` 아래에 있어요.
 
-이미 있는 파일은 `--force`를 줄 때만 덮어써요. 이전 버전 역할 파일이 있다면 모델이 바뀌었으니 `--force`로 다시
-까세요. `config.toml`에 넣을 `[agents]` 블록은 화면에 출력만 하고, `config.toml`을 직접 고치지는 않아요.
+이번 버전과 내용이 다른 역할 파일은 `--force`를 줄 때만 바꿔요. 바꾸기 전 파일은 옆에 `<파일>.bak-<시각>`으로
+남겨 둬요. `config.toml`에 넣을 표는 화면에 출력만 하고, `config.toml`을 직접 고치지는 않아요.
 `gpt-6.3-astra`는 Codex CLI 0.177.0 이상이 필요해요. `/model` 목록에 아직 없으면 `astra-hard`, `reviewer-critical`,
 `architect` 역할 파일의 `model`만 `gpt-6.2-astra`로 바꿔 쓰세요.
 
@@ -223,11 +268,15 @@ Codex 플러그인은 서브에이전트를 등록하지 못해요. 그래서 �
 
 이전 버전에서 올릴 때:
 
-1. 클론한 폴더에서 `git pull`
-2. `sh codex/install.sh --force`
-3. 출력된 `[agents]` 블록으로 `config.toml`의 예전 `[agents]` 블록을 통째로 바꾸기(`[agents]`와 모든
-   `[agents.<이름>]` 표). 빠진 역할 이름도 출력에 나와요
-4. 출력에 나온 예전 역할 파일(예: `implementer-xhigh.toml`)은 제안된 `rm` 줄로 지우기. 스크립트는 아무것도 지우지 않아요
+1. 클론한 폴더에서 `git pull`, 그다음 `codex plugin marketplace upgrade`와 `codex plugin add model-routing@model-routing`
+2. `sh codex/install.sh --force`. 역할 파일을 고쳐 쓰고 있었다면(예: `model`) `.bak-` 파일에서 고친 부분을 옮겨 오기
+3. 스크립트가 알려 주는 대로 `config.toml` 고치기. 추가하거나 바꾸거나 지울 표의 이름과 새 내용이 나와요. 직접 만든
+   `[agents.<이름>]` 역할은 그대로 두면 돼요
+4. 더는 안 쓰는 역할 파일(예: `implementer-xhigh.toml`)이 출력에 나오면 지우기. 스크립트는 아무것도 지우지 않아요
+
+지울 때는 `codex plugin remove model-routing@model-routing`과 `codex plugin marketplace remove model-routing`을 돌리세요.
+그다음 `~/.codex/agents`에서 [Codex CLI](#codex-cli) 표에 있는 역할 파일 12개를 지우고, `config.toml`에서 그 역할의
+`[agents.<이름>]` 표를 빼면 돼요.
 
 ### Hardware 프로필 켜기
 
@@ -267,8 +316,9 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
 
 `CUTOFF`를 주면 규칙을 바꾸기 전과 후로 나눠 보여 줘요. Claude는 출력 토큰을 세고, Codex는 Codex가 기록한
 입력+출력 합계를 세요. `--tokens`는 에이전트별로 호출 수, 입력 쪽 토큰과 비중, 호출당 평균 컨텍스트, 200K 넘은
-호출 수, 출력, 추정 API 비용을 보여 줘요. 세션 하나가 토큰을 절반 넘게 쓰거나 Standard 에이전트(`implementer`)가
-한 번도 안 돌았으면 경고도 띄워요.
+호출 수, 출력, 추정 API 비용을 보여 줘요. 세션 하나가 토큰을 절반 넘게 쓰거나, Standard 에이전트(`implementer`)가
+한 번도 안 돌았거나, 단가를 모르는 모델이 있으면 경고도 띄워요. Codex는 오래된 rollout 파일을 압축해 둬서,
+`--tokens`가 그것까지 읽으려면 `zstd` 명령이 필요해요. 없으면 몇 개를 건너뛰었는지 알려 줘요.
 
 ## 아쉬운 점
 
@@ -281,9 +331,10 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
   구독 요금제의 실제 청구액도 아니라서, 에이전트끼리 비교하는 용도로만 보세요.
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
-- `claude/hooks/guard.py`가 `SessionStart` 자동 안내와 `PreToolUse` 가드(`effort: "max"`, 쓰기/읽기 모드 불일치, `reviewer`/`researcher`의 파일·git 변경 셸 명령, 서브에이전트의 `ssh`/`scp`/`cansend`/장비 노드 접근 차단)를 제공하지만 패턴 기반이에요. 장비 웹·API 엔드포인트 호출이나 커스텀 스크립트 경유는 프롬프트 규칙으로 막혀요.
+- 가드는 흔한 명령만 알아요. 스크립트, `python3 -c`, 포매터(`black .`, `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`,
+  `pkill`, 장비의 웹·API 호출은 통과하고 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
-  내고 멈춰요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
+  내고 멈춰요. 오프라인이면 페이지를 못 읽었다고 알려 줘요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
   받아들이려면 `--force`를 주고, 채점 버전이 바뀌었다면 `tiers`의 하한도 다시 맞추세요.
 
 MIT 라이선스.
