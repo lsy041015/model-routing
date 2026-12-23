@@ -123,6 +123,16 @@ def _write_json_atomic(path, data):
         raise
 
 
+def check_args(args, known, doc):
+    """Stop on --help or an unknown argument, so a mistyped --dry-run never writes."""
+    if '--help' in args or '-h' in args:
+        print(doc.strip())
+        sys.exit()
+    unknown = [a for a in args if a not in known]
+    if unknown:
+        sys.exit(f'unknown option: {" ".join(unknown)}\n\n{doc.strip()}')
+
+
 def refresh(db_path, track, prefix, argv):
     """Fetch, print a table, and write the "models" key of db_path (other keys kept).
 

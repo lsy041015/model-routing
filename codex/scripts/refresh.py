@@ -14,6 +14,7 @@ TRACK = ('gpt-6-2-sol', 'gpt-6-3-astra', 'gpt-6-1-terra', 'gpt-6-luna',
 DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'routing', 'gpt_rows.json')
 
 if __name__ == '__main__':
+    aa.check_args(sys.argv[1:], ['--dry-run', '--force', '--pick'], __doc__)
     if '--pick' in sys.argv:
         aa.print_picks(DB)
     else:
