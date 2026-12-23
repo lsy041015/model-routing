@@ -227,7 +227,7 @@ built-in agents, your own agents or other plugins' agents.
 
 | Who | What it stops |
 |---|---|
-| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, CAN tools, serial / SPI / I2C device files |
+| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, CAN, GPIO and I2C tools, setting up a real CAN interface, serial / SPI / I2C / GPIO / HID device files |
 | `reviewer`, `reviewer-lite`, `researcher` | the usual commands that change files, git state, a pull request (`gh`), installed packages or services. Reads, tests, and work on a copy in the temp folder go through; `git push` and publishing do not, even from there |
 | calls to this plugin's agents | a review sent to an agent that can edit, or an edit sent to a read-only one. `effort: "max"` asks you first (in `claude -p`, where nobody can answer, it is refused) |
 

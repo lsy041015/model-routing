@@ -112,7 +112,7 @@ def tokens(days, root, normalize=False, db_path=DB):
                 continue
         except OSError:
             continue
-        sub = os.sep + 'subagents' + os.sep in path
+        sub = os.path.basename(os.path.dirname(path)) == 'subagents'
         meta = path[:-6] + '.meta.json'
         agent = read_agent_type(meta, normalize=normalize) if sub else 'main'
         sid = path.split(os.sep)[-3] if sub else os.path.basename(path)[:-6]
@@ -228,7 +228,7 @@ def count_runs(since_str, cut_str, root, normalize=False):
     if not runs:
         print(f'no subagent runs since {since_str} under {root}')
         return
-    for side in sorted({k[0] for k in runs}):
+    for side in sorted({k[0] for k in runs}, reverse=True):
         keys = [k for k in runs if k[0] == side]
         part = sum(out[k] for k in keys)
         denom = part or 1
@@ -254,7 +254,7 @@ def main(argv=None):
         if a == '--root':
             if i + 1 >= len(argv) or argv[i + 1].startswith('--'):
                 sys.exit('--root needs a folder, e.g. --root ~/.claude/projects')
-            root = argv[i + 1]
+            root = os.path.expanduser(argv[i + 1])
             i += 2
         elif a == '--normalize':
             normalize = True
@@ -278,6 +278,9 @@ def main(argv=None):
             pos.append(a)
             i += 1
 
+    extra = pos if use_tokens else pos[2:]
+    if extra:
+        sys.exit(f'unexpected argument: {" ".join(extra)}')
     if use_tokens:
         tokens(days, root, normalize=normalize)
         return

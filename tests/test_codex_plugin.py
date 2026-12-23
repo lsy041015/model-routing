@@ -122,6 +122,7 @@ class TestUsage(unittest.TestCase):
         out = self.run_usage('2026-12-01', '2026-12-03')
         for want in ('100 tok 100.0%  scout', '300 tok  75.0%  scout', '100 tok  25.0%  reviewer'):  # per section
             self.assertIn(want, out)
+        self.assertLess(out.index('== before'), out.index('== after'))
         self.assertIn('no subagent runs', self.run_usage('2026-12-09'))
 
     def test_tokens_names_models_without_a_price(self):
@@ -146,7 +147,8 @@ class TestUsage(unittest.TestCase):
             self.assertRegex(self.run_usage('--tokens', '7'), r'main +1 ')
 
     def test_bad_arguments_stop(self):
-        for args in (['11/01/2026'], ['yesterday'], ['2026-12-01', 'soon'], ['--token', '7'], ['--tokens', 'abc'], ['--tokens', '0'], []):
+        for args in (['11/01/2026'], ['yesterday'], ['2026-12-01', 'soon'], ['--token', '7'], ['--tokens', 'abc'], ['--tokens', '0'], ['--tokens', '7', 'x'],
+                     ['2026-12-01', '2026-12-02', 'x'], []):
             with self.assertRaises(SystemExit, msg=args):
                 self.run_usage(*args)
 
