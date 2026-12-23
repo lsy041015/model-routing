@@ -449,6 +449,9 @@ ALLOWED = (
     'cp report.txt /tmp', 'cp -r src "$TMPDIR"', 'mv /tmp/x/a /tmp/', 'rsync -a src /tmp/', 'D=$(mktemp -d -p /tmp) && cp a $D/b && rm -r $D',
     'for d in /tmp/a /tmp/b; do rm -rf $d; done', 'find /tmp/x -name "*.o" | grep foo | xargs rm', 'sed -i -e s/a/b/ -e s/c/d/ /tmp/f',
     'cd /tmp/x || exit 1; rm -rf build', 'cd /tmp/x || { echo "no copy" >&2; exit 1; }\nrm -rf build', 'rm -rf /private/tmp/x',
+    'patch --dry-run -p1 -i a.patch', 'patch /tmp/w/f a.patch', 'patch -d /tmp/w -p1 -i a.patch', 'patch -o /tmp/out f a.patch',
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && patch -p1 < /tmp/a.patch', 'python3 -I -m pip list', 'python3 -c "import pip" -m pip install x',
+    '/tmp/v/bin/python -I -m pip install x', 'python3 -I -m pytest', 'python3 t.py -m pip install x',
     '. /tmp/v/bin/activate && pip install x', 'npm ci --prefix /tmp/x', 'pip install -t /tmp/x foo', 'cd /tmp/x && npm install',
     'D=$(mktemp -d) && git clone -q . $D && cd $D && git checkout -b try && git commit -am x && git stash',
     'git worktree add /tmp/no-such-wt HEAD && cd /tmp/no-such-wt && git checkout HEAD~1 && git restore .',
@@ -475,6 +478,9 @@ BLOCKED = (
     'find . -delete', "find . -name '*.py' -delete", 'find . -name x -exec rm {} \\;', '/bin/rm -rf build', '\\rm x', 'touch a',
     'echo x 1> f', 'echo x &> f', 'echo x >| f', 'cat <<E > f\nx\nE', 'python3 gen.py > "out file.txt"', '(echo a) > f',
     'npm ci', 'npm i x', 'apt-get -y install x', 'uv add x', 'uv pip install x', 'python3 -m pip install x', 'yarn',
+    'python3 -I -m pip install x', 'python3 -Im pip install x', 'python3 -mpip install x', 'python3 -X utf8 -u -m pip install x', 'py -3 -m pip install x',
+    'patch -i /tmp/a.patch', 'patch -p1 -i /tmp/a.patch', 'patch --input=/tmp/a.patch', 'patch -p1 < /tmp/a.patch', 'patch foo.py /tmp/a.patch',
+    'patch -d /home/u/x -i /tmp/a.patch', 'patch --unknown -i /tmp/a.patch', 'cd /tmp/x && patch /home/u/project/f a.patch',
     'systemctl --user restart x', 'service nginx restart', 'cp a b', 'mv /tmp/a b', 'dd if=a of=b',
     # wrappers, functions and unknown targets
     'eval "rm -rf x"', 'sudo -u bob rm x', 'env A=b rm x', 'time -p rm x', 'if true; then rm x; fi', '{ rm x; }',
@@ -570,6 +576,18 @@ class TestGuardHook(unittest.TestCase):
         with mock.patch.dict(os.environ, MODEL_ROUTING_GUARD='off'):
             self.assertEqual(_shell_call('ssh h ls'), (None, None))
             self.assertEqual(_agent_call('model-routing:reviewer', effort='max'), (None, None))
+
+    def test_all_covers_every_subagent(self):
+        with mock.patch.dict(os.environ, MODEL_ROUTING_GUARD='all'):
+            for agent in ('reviewer', 'model-routing:reviewer'):
+                self.assertEqual(_shell_call('rm -rf src', agent)[0], 'deny', agent)
+                self.assertEqual(_agent_call(agent, effort='max')[0], 'ask', agent)
+            for agent in ('my-agent', 'general-purpose', 'other-plugin:reviewer', None):
+                self.assertEqual(_shell_call('ssh h ls', agent)[0], 'deny', agent)
+                self.assertEqual(_shell_call('rm -rf src', agent), (None, None), agent)
+            self.assertEqual(_agent_call('architect', prompt='Mode: review')[0], 'deny')
+            for agent in ('reviewer', None):    # the main session
+                self.assertEqual(_shell_call('ssh h ls', agent, agent_id=None), (None, None))
 
     def test_remote_and_device_rules(self):
         for agent in ('model-routing:implementer-hard', 'model-routing:vision', 'model-routing:reviewer'):

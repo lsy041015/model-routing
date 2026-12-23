@@ -12,11 +12,12 @@
    - In reviewer, reviewer-lite and researcher, also blocks commands that change files outside the
      temp folder, git state, installed packages or services.
 
-The main session, built-in agents, your own agents and other plugins' agents are never touched.
-MODEL_ROUTING_GUARD=off turns 2 and 3 off. This catches mistakes; it is not a sandbox: a script
+The main session is never touched, and neither are built-in agents, your own agents and other plugins' agents,
+unless MODEL_ROUTING_GUARD=all: then 2 and 3 cover every subagent, by the same bare names (for agents copied to
+~/.claude/agents). MODEL_ROUTING_GUARD=off turns 2 and 3 off. This catches mistakes; it is not a sandbox: a script
 the agent runs can still do anything the user can.
 """
-import json, os, posixpath, re, sys
+import getopt, json, os, posixpath, re, sys
 
 SESSION_REMINDER = (
     'model-routing plugin active: before any Agent call, follow the model-routing skill. '
@@ -476,13 +477,28 @@ class _Shell:
                 if problem:
                     return problem
             return self._remote(name, args, cmd, settings)
-        if re.match(r'python[\d.]*$|py$', name) and args[:2] in (['-m', 'pip'], ['-m', 'uv']):
-            words, name, args = [words[0]] + args[2:], args[1], args[2:]
+        if re.match(r'python[\d.]*$|py$', name):
+            module = self._module(args)
+            if module[:1] in (['pip'], ['uv']):
+                name, args = module[0], module[1:]
+                words = [words[0]] + args
         if name == 'find':
             problem = self._find(args, cmd)
             if problem:
                 return problem
         return self._remote(name, args, cmd, settings) or (self.readonly and self._readonly(name, words, args, cmd)) or None
+
+    @staticmethod
+    def _module(args):
+        """[module, its arguments...] of `python -I -m module ...`, or [] when python runs something else."""
+        i = 0
+        while i < len(args) and args[i].startswith('-'):
+            m = re.match(r'-[A-Za-z]*?([cmWX])(.*)$', args[i], re.S)    # these take a value, attached or as the next word
+            value = [m.group(2)] if m and m.group(2) else args[i + 1:i + 2] if m else []
+            i += 2 if m and not m.group(2) else 1
+            if m and m.group(1) in 'cm':
+                return value + args[i:] if m.group(1) == 'm' else []
+        return []
 
     def _wrapped(self, name, args, cmd, settings):
         value_options, operands = WRAPPERS[name]
@@ -590,7 +606,16 @@ class _Shell:
             into = [a[3:] for a in args if a.startswith('of=')]
             return ('readonly', 'file-mutating command (dd)') if into and not temp(into) else None
         if name == 'patch':
-            ok = '--dry-run' in args or in_temp_copy or temp(operands[:1])
+            try:
+                options, files = getopt.gnu_getopt(args, 'bcd:eflNnRstTuvZEi:o:p:r:B:D:F:V:Y:z:g:x:', [
+                    'dry-run', 'directory=', 'input=', 'output=', 'strip=', 'reject-file=', 'fuzz=', 'backup', 'batch', 'force',
+                    'forward', 'reverse', 'silent', 'quiet', 'verbose', 'unified', 'remove-empty-files', 'ignore-whitespace', 'binary'])
+            except getopt.GetoptError:
+                return None if in_temp_copy else ('readonly', 'file-mutating command (patch)')
+            given = {{'-d': '--directory', '-o': '--output'}.get(k, k): v for k, v in options}
+            # what it changes: the output file, else the file operand, else files the patch names
+            target = given.get('--output') or (files or ['x'])[0]
+            ok = '--dry-run' in given or temp([posixpath.join(given.get('--directory', '.'), target)], destroy=True)
             return None if ok else ('readonly', 'file-mutating command (patch)')
         if name == 'git':
             return self._git(args, cmd, in_temp_copy)
@@ -719,14 +744,20 @@ class _Shell:
 
 
 def _own_agent(name):
-    """The bare name of one of this plugin's agents, or '' for everything else."""
+    """The bare name of an agent the guard covers, or '' for everything else."""
     name = name.strip() if isinstance(name, str) else ''
-    return name[len(PLUGIN):] if name.startswith(PLUGIN) else ''
+    if name.startswith(PLUGIN):
+        return name[len(PLUGIN):]
+    return (name or 'general-purpose') if _switch() == 'all' else ''
+
+
+def _switch():
+    return os.environ.get('MODEL_ROUTING_GUARD', '').strip().lower()
 
 
 def evaluate(payload):
     """Return (decision, text) where decision is 'deny', 'ask', 'context', or None."""
-    if not isinstance(payload, dict) or os.environ.get('MODEL_ROUTING_GUARD', '').strip().lower() in ('off', '0', 'false', 'no'):
+    if not isinstance(payload, dict) or _switch() in ('off', '0', 'false', 'no'):
         return None, None
     tool = payload.get('tool_name')
     inp = payload.get('tool_input') or {}

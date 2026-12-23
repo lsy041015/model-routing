@@ -246,6 +246,9 @@ claude plugin marketplace remove model-routing
 끄려면 `~/.claude/settings.json`에 `{ "env": { "MODEL_ROUTING_GUARD": "off" } }`를 넣으세요. 꺼도 에이전트 지침에는
 같은 금지 규칙이 남아 있어요.
 
+에이전트를 `~/.claude/agents`에 복사해 쓴다면 `"all"`을 넣으세요. 내장 에이전트와 직접 만든 에이전트까지 모든
+서브에이전트를 확인해요. 메인 세션은 이때도 건드리지 않아요.
+
 Codex CLI:
 
 ```
