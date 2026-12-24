@@ -54,8 +54,10 @@ model-routing:reviewer로 마지막 커밋 봐 줘          -> 부른 에이전�
 
 플러그인이 대신 해 주지 못하는 설정도 있어요.
 
-- 내장 `general-purpose`와 `Plan`은 메인 모델을 그대로 써요. `~/.claude/settings.json`에서 싼 모델로 바꿔 두세요:
+- 내장 `general-purpose`는 메인 모델을 그대로 써요. `~/.claude/settings.json`에서 싼 모델로 바꿔 두세요:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
+  내장 `Plan`은 이 값만으로는 안 바뀌어요. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`를 켜면 바뀌지만 이 플러그인의 에이전트까지
+  모두 그 모델이 되니 쓰지 마세요.
 - `usage.py`와 `refresh.py`는 플러그인에 들어 있지만, 캐시 폴더 경로가 버전마다 바뀌어요. 직접 돌리거나
   `extras/Explore.md`를 쓰려면 저장소를 클론하는 게 편해요: `git clone https://github.com/lsy041015/model-routing`
 - 내장 `Explore`를 Haiku로 돌리려면 클론한 폴더의 [`claude/extras/Explore.md`](claude/extras/Explore.md)를
@@ -179,7 +181,7 @@ Codex 플러그인은 서브에이전트를 등록하지 못해요. 그래서 �
 
 모델마다 값 차이가 커요. 같은 작업이라면 `scout`(Haiku low)는 `implementer-hard`(Opus medium)의 약 9분의 1 값이에요.
 
-<p align="center"><img src="assets/cost-claude.ko.svg" alt="Claude 에이전트별 작업당 비용과 시간 막대그래프. scout 0.18달러부터 critical 11달러까지" width="880"></p>
+<p align="center"><img src="assets/cost-claude.ko.svg" alt="Claude 에이전트별 작업당 비용과 시간 막대그래프. scout 0.18달러부터 Critical 리뷰 3.48달러까지" width="880"></p>
 
 그렇다고 싼 것만 고르지는 않아요. 등급마다 품질 하한을 두고, 그 선을 넘는 것 중 가장 싼 모델을 써요.
 
@@ -197,7 +199,7 @@ Codex 플러그인은 서브에이전트를 등록하지 못해요. 그래서 �
 | Hard | 원인 불명, 동시성, 모듈 경계, 테스트 없음, 성능, 시각 결과물, 장비로 가는 값을 바꾸는 변경 | `implementer-hard`, `reviewer` opus / medium (실패하면 high, 그다음 xhigh) | `implementer-hard`, `reviewer` sol / medium (실패하면 sol / high) |
 | Architecture | 아키텍처 결정, 대형 리팩터, 스키마·데이터 마이그레이션 | `architect`, `reviewer` opus / high (실패하면 xhigh) | `implementer-high`, `reviewer-high` sol / high |
 | Critical | 운영 경로(배포, 결제), 보안, 데이터 손실, 최종 릴리스 리뷰 | `implementer-hard` opus / high (실패하면 xhigh), 리뷰는 `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
-| 승급 | 구현만: 같은 작업에서 체인의 마지막 선택이 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+| 승급 | 구현만: 같은 작업에서 체인의 마지막 선택이 두 번 실패한 뒤에만 | 없음: opus xhigh까지 실패하면 멈춤 | `architect` astra / xhigh |
 
 플러그인은 자기 회사 모델만 써요. 세션 기본값, 난이도 기준, 위임 체크리스트, 승급 순서는 두 플러그인이
 [`core/RULES.md`](core/RULES.md)를 같이 써요.
@@ -215,6 +217,8 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 - 숫자는 모두 AA 기준이에요. Claude Opus 5.6 xhigh는 high보다 작업당 1.6배 비싸요($3.48 vs $2.20). 그런데
   Terminal-Bench는 0.01만 높아요(0.687 vs 0.677). 그래서 구현은 high까지 실패했을 때만 xhigh로 올리고,
   마지막 확인인 Critical·Hardware 리뷰만 xhigh에서 시작해요.
+- Opus 단계끼리의 Terminal-Bench 차이(0.01-0.02)는 측정 오차(표준오차 약 0.03-0.06, 66문제 × 3회로 어림)보다 작아요. 이렇게
+  가까운 선택은 수치가 증명한 게 아니라 판단이에요.
 - Architecture는 Opus high에 보내요. 지능 지수 하한 60을 넘는 것 중 가장 싸요(61.2, 작업당 $2.20). Opus medium은 58.9라 조금 모자라요.
 - Codex는 하한대로 고르면 Standard가 terra high(Terminal-Bench 0.429, $0.31)로 내려가요. Hard는 sol medium,
   Architecture는 sol high(지능 지수 51.1, $0.65), Critical은 astra high(Terminal-Bench 0.641, $2.39)예요. Hard가 막히면 sol high로 올려요.
@@ -252,8 +256,7 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
   더 고쳤을 때만 다시 돌려요. Critical, Hardware, 마이그레이션, 재현이 어려운 버그는 필요한 만큼 검사해요.
   검사 명령이 없으면 맡기지 않아요.
 - 단계별 승급: 실패하면 같은 워커가 한 번 더 고치고, 다음엔 추론강도를 한 단계, 그다음엔 등급을 하나 올려요.
-  가장 비싼 모델은 두 번 실패한 뒤에만 쓰고, 그것도 실패하면 멈추고 알려요. `max`는 사용자가 이름으로 부를
-  때만 써요.
+  체인 끝까지 실패하면 멈추고 알려요. `max`는 사용자가 이름으로 부를 때만 써요.
 - 시각 결과물: UI 디자인, 3D 모델링, CAD 도면은 최소 Hard라서 Hard 등급 모델이 맡아요. 싼 모델에는 보내지
   않아요. 워커는 결과를 렌더해서 이미지를 직접 보고 경로를 알려 줘요. 메인도 그 이미지를 직접 열어 봐요.
   제작으로 넘어가는 CAD는 Hardware 프로필에서 다루고, 치수표를 숫자로 확인해요. 사람들이 볼 결과물은 만들지
@@ -269,10 +272,10 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 
 처음부터 비싼 모델을 쓰지 않아요. 실패했을 때만 한 칸씩 올리고, 끝까지 안 되면 멈추고 알려요.
 
-<p align="center"><img src="assets/escalation-claude.ko.svg" alt="Claude 승급 계단. 구현은 Sonnet medium, Opus medium, high, xhigh, Fable high 순서이고 리뷰도 같은 순서로 읽기 전용 에이전트 안에서 올라간다" width="880"></p>
+<p align="center"><img src="assets/escalation-claude.ko.svg" alt="Claude 승급 계단. 구현은 Sonnet medium, Opus medium, high, xhigh 순서이고 리뷰는 같은 순서에 Fable high가 더해져 읽기 전용 에이전트 안에서 올라간다" width="880"></p>
 
-마지막 칸의 Fable은 점수만 보면 Opus xhigh보다 낮고 더 비싸요. 그래도 남겨 둔 건, Opus가 두 번 막힌 일을 다른 모델은
-풀 수도 있어서예요.
+구현은 Opus xhigh까지 실패하면 멈춰요. Fable은 리뷰의 마지막 칸에만 남겼어요. 점수는 Opus xhigh보다 낮고 더 비싸지만, Opus가 놓친 걸
+다른 모델은 찾을 수도 있어서예요.
 
 <details>
 <summary>승급 순서 전체 (Claude Code · Codex)</summary>
@@ -280,8 +283,8 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 승급은 이렇게 해요. 실패하면 먼저 같은 워커에게 한 번 더 고치게 해요. 그래도 안 되면 다음 단계로 올리고,
 끝까지 안 되면 멈추고 사용자에게 알려요.
 
-- Claude 구현 Hard: opus medium → high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
-- Claude 구현 Architecture(`architect`)와 Critical·Hardware(`implementer-hard`): opus high → xhigh → xhigh가 두 번 실패하면 `critical` fable / high
+- Claude 구현 Hard: opus medium → high → xhigh → 멈춤
+- Claude 구현 Architecture(`architect`)와 Critical·Hardware(`implementer-hard`): opus high → xhigh → 멈춤
 - Claude 리뷰: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer`에 `model: "fable"`, `effort: "high"` → 멈춤
 - Claude Critical·Hardware 리뷰: `reviewer` xhigh → fable high → 멈춤
 - Claude Architecture 리뷰: `reviewer` high → xhigh → fable high → 멈춤
@@ -289,7 +292,7 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 - Codex 구현 Critical·Hardware: `astra-hard` → 두 번 실패하면 `architect`
 - Codex 리뷰: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high(Architecture 리뷰 첫 선택) → `reviewer-critical` astra / high(읽기 전용, Critical·Hardware 리뷰 첫 선택) → 멈춤
 
-리뷰는 끝까지 읽기 전용 에이전트 안에서만 올려요. 쓰기 권한이 있는 `architect`, `critical`, `astra-hard`에는
+리뷰는 끝까지 읽기 전용 에이전트 안에서만 올려요. 쓰기 권한이 있는 `architect`, `astra-hard`에는
 리뷰를 보내지 않아요.
 
 </details>
@@ -338,7 +341,7 @@ Critical 수준으로 체크리스트를 확인해요(Codex는 읽기 전용 `re
 | 등급 | 쓰는 곳 | Claude Code | Codex |
 |---|---|---|---|
 | Hardware | 실제 장비로 가는 값이 바뀌는 변경: 명령값, 정지·안전 경로, 리밋, 펌웨어, 제어 주기, 캘리브레이션, 장비 버스, 제작용 CAD 치수 | `implementer-hard` opus / high, 다른 `reviewer` opus / xhigh가 리뷰 | `astra-hard` astra / high, 읽기 전용 `reviewer-critical` astra / high가 리뷰 |
-| 승급 | 구현만: Opus xhigh / astra high가 두 번 실패한 뒤에만 | `critical` fable / high | `architect` astra / xhigh |
+| 승급 | 구현만: Opus xhigh / astra high가 두 번 실패한 뒤에만 | 없음: 멈춤 | `architect` astra / xhigh |
 | 리뷰 승급 | 리뷰가 부실해서 한 번 보완한 뒤에도 부족할 때 | `reviewer`에 `model: "fable"`, `effort: "high"` | 없음: `reviewer-critical`에서 멈춤 |
 
 장비 규칙은 프로필과 상관없이 모든 에이전트에 걸려 있어요.
@@ -371,7 +374,6 @@ Critical 수준으로 체크리스트를 확인해요(Codex는 읽기 전용 `re
 | `vision` | opus | medium | 브라우저, 컴퓨터 사용, 스크린샷·이미지가 많은 작업, 렌더 결과 확인 |
 | `architect` | opus | high (실패하면 xhigh) | Architecture 구현 첫 선택: 대형 리팩터, 마이그레이션, 다단계 구조 변경. 읽기 전용 계획·조사는 `researcher`, 리뷰는 `reviewer` |
 | `researcher` | opus | high | 읽기 전용 아키텍처 계획·설계 트레이드오프, 깊은 조사·정량 분석(수정·리뷰 안 함) |
-| `critical` | fable | high | 구현 승급만: `implementer-hard`나 `architect`가 xhigh에서 두 번 실패한 뒤에만. 리뷰는 안 해요 |
 | 메인 세션 | opus | medium | 1-2개 파일 쉬운 수정, 계획, 최종 확인 |
 
 ## Codex CLI
@@ -429,13 +431,13 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
 - `writer`, `vision`, UI·3D·CAD 결과물은 AA에 맞는 벤치마크가 없어서 숫자로 검증하지 못했어요. 그 대신 렌더해서
   직접 보는 확인 절차로 메워요.
 - `--tokens`의 비용은 정가로 어림한 값이에요. Claude 캐시 읽기는 `references/costs.md`의 모델별 단가를 써요.
-  캐시 쓰기는 1.25배로 고정이고, Haiku의 100K 초과 단가는 반영하지 않아요. Codex 캐시는 정가의 0.1배로 어림해요.
+  캐시 쓰기는 5분짜리가 입력가의 1.25배, 1시간짜리가 2배예요. Haiku의 100K 초과 단가는 반영하지 않아요. Codex 캐시는 정가의 0.1배로 어림해요.
   구독 요금제의 실제 청구액도 아니라서, 에이전트끼리 비교하는 용도로만 보세요.
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
 - 가드는 흔한 명령만 알아요. 스크립트, `python3 -c`, 포매터(`black .`, `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`,
   `pkill`, `ros2 run`·`ros2 launch`·`ros2 bag play`, `make upload`, 장비의 웹·API 호출은 통과하고 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
-- AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
+- AA 무료 API에는 개별 평가 점수(Terminal-Bench)가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
   내고 멈춰요. 오프라인이면 페이지를 못 읽었다고 알려 줘요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
   받아들이려면 `--force`를 주고, 채점 버전이 바뀌었다면 `tiers`의 하한도 다시 맞추세요.
 
@@ -444,7 +446,7 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
 | 경로 | 내용 |
 |---|---|
 | `core/` | 공통 규칙, Hardware 프로필 `profiles/hardware.md`, AA 수집 코드 `aa.py`, 이걸 각 플러그인에 복사하는 `sync.py` |
-| `claude/` | Claude Code 플러그인: 스킬, 에이전트 13개, `SessionStart`·`PreToolUse` 가드 훅(`hooks/`), `routing/routing.json` |
+| `claude/` | Claude Code 플러그인: 스킬, 에이전트 12개, `SessionStart`·`PreToolUse` 가드 훅(`hooks/`), `routing/routing.json` |
 | `codex/` | Codex 플러그인: 스킬, 역할 파일 12개 + `install.sh`, `routing/gpt_rows.json` |
 | `assets/` | README 그림과 그 그림을 그리는 `build.py`. 숫자는 `routing/`의 JSON에서 읽어요 |
 
