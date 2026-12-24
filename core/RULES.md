@@ -35,7 +35,7 @@ floor again so that no tier drops to a variant that scores lower than its last p
 | Hard | Terminal-Bench >= 0.65; 0.50 | opus / medium (then high, then xhigh) | sol / medium (then sol / high) |
 | Architecture | Intelligence Index >= 60; 50 | opus / high | sol / high |
 | Critical | Terminal-Bench >= 0.67; 0.62 | opus / high (reviews: xhigh) | astra / high |
-| Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | fable / high | astra / xhigh |
+| Escalation | implementation only, after the last pick of a chain failed twice (see Escalate below) | none | astra / xhigh |
 
 Claude also ships specialist agents outside the shared coding tiers: `classifier` (haiku / medium, high-volume labeling), `writer` (sonnet / high, documents/decks/sheets), `vision` (opus / medium, browser/image-heavy loops and visual checks), and `researcher` (opus / high, mechanically read-only architecture planning and deep research).
 
@@ -88,8 +88,8 @@ Benchmarks do not measure UI, 3D or CAD quality, so the check carries the weight
   chain: stop and report to the user.
   - Reviews never escalate to a write-capable agent: every review step stays on
     a read-only reviewer.
-  - Claude implementation, Hard: opus medium -> opus high -> opus xhigh -> after opus xhigh failed twice: fable high (`critical`) -> stop.
-  - Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high -> opus xhigh -> after opus xhigh failed twice: fable high (`critical`) -> stop.
+  - Claude implementation, Hard: opus medium -> opus high -> opus xhigh -> stop.
+  - Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high -> opus xhigh -> stop.
   - Claude reviews: sonnet medium (`reviewer-lite`) -> `reviewer` opus medium -> high -> xhigh -> `reviewer` with model fable, effort high -> stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh.
   - Codex implementation: terra high -> sol medium -> sol high (also the Architecture pick) -> astra high (`astra-hard`) -> after astra high failed twice: astra xhigh (`architect`) -> stop.
   - Codex implementation, Critical / Hardware: astra high -> after two failures: astra xhigh -> stop.

@@ -152,8 +152,9 @@ def tokens(days, root, normalize=False, db_path=DB):
             crx = next((v for f, v in CACHE_READ.items() if f in (model or '')), 0.1)
             a = agg[agent]
             a[0] += 1; a[1] += cr + cw + i; a[2] += o; a[3] += cr + cw + i > 200000
-            # shortcut: cache write at a flat 1.25x (costs.md lists no write price); add it there to refine
-            a[4] += (cr * crx * pi + cw * 1.25 * pi + i * pi + o * po) / 1e6
+            # cache writes: 1.25x input for 5 minutes, 2x for 1 hour; records without the split count as 5 minutes
+            cw1h = (u.get('cache_creation') or {}).get('ephemeral_1h_input_tokens') or 0
+            a[4] += (cr * crx * pi + (cw * 1.25 + cw1h * 0.75) * pi + i * pi + o * po) / 1e6
             sess[sid] += cr + cw + i
     if not agg:
         print(f'no assistant messages in the last {days} days under {root}')

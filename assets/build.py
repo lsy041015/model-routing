@@ -28,10 +28,10 @@ PLUGINS = {
         route=[('scout', 0, 'low'), ('reader', 1, 'low'), ('implementer', 1, 'medium'), ('extractor', 1, 'medium'),
                ('implementer-hard', 2, 'medium'), ('architect', 2, 'high'), ('reviewer', 2, 'xhigh')],
         bars=[('scout', 0, 'low'), ('reader', 1, 'low'), ('implementer, reviewer-lite', 1, 'medium'),
-              ('implementer-hard, reviewer', 2, 'medium'), ('architect', 2, 'high'), ('reviewer (Critical)', 2, 'xhigh'), ('critical', 3, 'high')],
+              ('implementer-hard, reviewer', 2, 'medium'), ('architect', 2, 'high'), ('reviewer (Critical)', 2, 'xhigh')],
         fix=[('implementer', 1, 'medium'), ('implementer-hard', 2, 'medium'), ('implementer-hard,architect', 2, 'high'),
-             ('implementer-hard,architect', 2, 'xhigh'), ('critical', 3, 'high')],
-        fix_start=[['Standard'], ['Hard'], ['Architecture', 'Critical · Hardware'], [], []],
+             ('implementer-hard,architect', 2, 'xhigh')],
+        fix_start=[['Standard'], ['Hard'], ['Architecture', 'Critical · Hardware'], []],
         review=[('reviewer-lite', 1, 'medium'), ('reviewer', 2, 'medium'), ('reviewer', 2, 'high'),
                 ('reviewer', 2, 'xhigh'), ('reviewer', 3, 'high')],
         review_start=[['Standard'], ['Hard'], ['Architecture'], ['Critical · Hardware'], []]),
@@ -208,7 +208,7 @@ def cost(p):
             out.append(t(px + w + 8, y + 5, fmt(r[key]), 14))
         out.append(path(f'M{px} {y0 - 18}V{y0 + pitch * len(data) - 32}', EDGE, 1))
     for k, (a, i, e, r) in enumerate(data):
-        y, last = y0 + pitch * k, k == len(data) - 1
+        y, last = y0 + pitch * k, (a, e) == ('architect', 'xhigh')
         out.append(t(28, y - 2, a, 13, mono=True, fit=280))
         out.append(t(28, y + 16, f'{model(p, i)} {e}' + (L(' · 마지막 승급 때만', ' · last resort only') if last else ''), 13, SOFT, fit=280))
     h = y0 + pitch * len(data) + 6
@@ -287,7 +287,7 @@ def escalation(p):
         out.append(box(x, base - 70, 852 - x if len(steps) == 5 else 108, 70, stroke=STOP, r=8))
         for k, s in enumerate(L(('멈추고', '알려요'), ('Stop and', 'report')),):
             out.append(t(x + 14, base - 41 + 20 * k, s, 13, INK))
-    stairs(108, L('구현', 'Implementation'), p['fix'], p['fix_start'], True)
+    stairs(108, L('구현', 'Implementation'), p['fix'], p['fix_start'], p['fix'][-1][0] == 'architect')
     stairs(320, L('리뷰 (끝까지 읽기 전용 에이전트)', 'Review (read-only agents all the way)'), p['review'], p['review_start'], False)
     return svg(510, L(f'실패하면 한 칸씩: {p["product"]}', f'One step up per failure: {p["product"]}'),
                L('▶ 표시에서 시작해요. 실패하면 같은 에이전트가 한 번 고치고, 그래도 안 되면 오른쪽 칸으로 올려요.',

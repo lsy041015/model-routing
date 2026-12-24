@@ -55,8 +55,12 @@ Reading the table:
   adds 0.01 for 1.6x the cost, so it is the next step, not the first pick;
   Critical and Hardware reviews still start there. Nothing here measures review
   quality by effort level.
-- `critical` (Fable high) scores below Opus xhigh at 3x the cost. It stays as the
-  last step only because a different model may get past what Opus failed twice.
+- No Fable implementation step: Fable high scores below Opus xhigh (0.601 vs
+  0.687) at 3x the cost. Reviews still end on it, as a different model may find
+  what Opus missed.
+- Neighboring Opus efforts differ by 0.01-0.02 on Terminal-Bench, while one
+  score's standard error is roughly 0.03-0.06 (66 tasks, 3 runs each; our
+  estimate). Treat floors and picks that close as a judgment call.
 - `reader` (Sonnet low) vs Haiku high: −67% time, −33% cost per index task,
   hallucination 0.417 vs 0.389. On short texts Haiku's list price is lower, so
   the bill per read can rise.
