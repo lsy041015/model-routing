@@ -305,9 +305,9 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 
 | 대상 | 막는 것 |
 |---|---|
-| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, CAN·GPIO·I2C 도구, 실제 CAN 인터페이스 설정, 시리얼·SPI·I2C·GPIO·HID 장치 파일, 로봇을 움직이는 ROS 명령(`ros2 topic pub`, `ros2 service call` 등), 펌웨어 굽기(`openocd`, `esptool`, `pio run -t upload` 등). 시뮬레이션에 보내는 ROS 명령도 구분하지 못해서 막아요 |
+| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, `ansible`, CAN·GPIO·I2C 도구, 실제 CAN 인터페이스 설정, 시리얼·SPI·I2C·GPIO·HID 장치 파일, 로봇을 움직이는 ROS 명령(`ros2 topic pub`, `ros2 service call` 등), 펌웨어 굽기(`openocd`, `esptool`, `pio run -t upload`, `make flash` 등). 시뮬레이션에 보내는 ROS 명령도 구분하지 못해서 막아요 |
 | `reviewer`, `reviewer-lite`, `researcher` | 파일, git 상태, PR(`gh`), 설치된 패키지, 서비스를 바꾸는 흔한 명령. 읽기, 테스트, 임시 폴더에 만든 복사본 작업은 통과해요. `git push`와 패키지 배포는 복사본에서도 막아요 |
-| 이 플러그인 에이전트 호출 | 수정할 수 있는 에이전트에 리뷰를 맡기거나, 읽기 전용 에이전트에 구현을 맡기는 것. `effort: "max"`는 먼저 물어봐요(답할 사람이 없는 `claude -p`에서는 거절돼요) |
+| 이 플러그인 에이전트 호출 | 수정할 수 있는 에이전트에 리뷰를 맡기거나, 읽기 전용 에이전트에 구현을 맡기는 것. 이 플러그인의 에이전트가 다른 에이전트를 부를 때도 이 플러그인 것만 부를 수 있어요(다른 에이전트는 가드가 보지 않으니까요). `effort: "max"`는 먼저 물어봐요(답할 사람이 없는 `claude -p`에서는 거절돼요) |
 
 끄려면 `~/.claude/settings.json`에 `{ "env": { "MODEL_ROUTING_GUARD": "off" } }`를 넣으세요. 꺼도 에이전트 지침에는
 같은 금지 규칙이 남아 있어요.
@@ -434,7 +434,7 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
 - `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
 - 가드는 흔한 명령만 알아요. 스크립트, `python3 -c`, 포매터(`black .`, `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`,
-  `pkill`, `ros2 run`·`ros2 launch`·`ros2 bag play`, `make flash`, 장비의 웹·API 호출은 통과하고 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
+  `pkill`, `ros2 run`·`ros2 launch`·`ros2 bag play`, `make upload`, 장비의 웹·API 호출은 통과하고 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
 - AA는 API가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
   내고 멈춰요. 오프라인이면 페이지를 못 읽었다고 알려 줘요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
   받아들이려면 `--force`를 주고, 채점 버전이 바뀌었다면 `tiers`의 하한도 다시 맞추세요.

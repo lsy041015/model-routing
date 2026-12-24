@@ -473,6 +473,22 @@ ALLOWED = (
     # a link may be made and removed, and what is next to it changed
     'D=$(mktemp -d) && ln -s /home/u/project/node_modules $D/node_modules && rm -rf $D/build && rm $D/node_modules',
     'ln -s /tmp/no-a /tmp/no-b && touch /tmp/no-b/f',
+    # a folder that mkdir makes is there for the next line
+    'mkdir -p /tmp/no-c && cd /tmp/no-c\nrm -f a', 'mkdir /tmp/no-c; cd /tmp/no-c\nrm -f a', 'mkdir -p /tmp/no-c/a/b; cd /tmp/no-c/a; rm -f x',
+    'mkdir -p /tmp/no-c; bash -c "cd /tmp/no-c; rm -f a"; rm -rf /tmp/no-c', 'git init -q /tmp/no-r', 'git init --bare /tmp/no-r.git',
+    'git clone https://x/y /tmp/no-c && cd /tmp/no-c && git checkout v1', 'if [ -d x ]; then cd /tmp; rm -rf build; fi', 'cd /tmp && { ls; rm -rf build; }\nrm -rf build',
+    'cd /tmp; server & rm -rf build', 'cd /tmp/no-c && (ls; rm -rf build)', 'cd /tmp/no-c && ls || exit 1\nrm -rf build', 'N=$((2 * (3 + 1))) && cd /tmp\nrm -rf build',
+    '(case x in a) ls;; esac) && ls', 'case x in a|rm) ls;; esac', 'cd /tmp && if a; then ls; else rm -rf build; fi', 'cd /tmp || exit 1\nif a; then rm -rf build; fi\nrm -rf build',
+    'cd /tmp && rm -rf $PWD/build', 'time for i in 1 2; do ls; done', 'time -p ls', 'echo $((1 + (2 * 3))) > /tmp/f', 'echo ls | sh', 'if a; then find /tmp/x -name y | xargs rm; fi', '{ export D=/tmp/a; rm -rf $D; }',
+    'mkdir /tmp/no-c && cd /tmp/no-c\nrm -f a', 'rm -rf /tmp/no-c; mkdir -p /tmp/no-c; cd /tmp/no-c; rm -f a', 'F=$(mktemp); D=$(mktemp -d)\nrm -f "$F"\ncd "$D"\nrm -f a',
+    'mv /tmp/a.zip /tmp\ncd /tmp\nrm -f b', 'set -e\ncd /tmp/no-c\nset +e\nrm -rf build', 'git init -b main /tmp/no-r', 'time -f %e ls',
+    'cd /tmp && if a; then ls; else (rm -rf build); fi', 'cd /tmp\nfunction f () { rm -rf build; }\nrm -rf build', 'function rm { ls; }', 'if(true); then ls; fi',
+    # a new shell gets the exported variables
+    'export D=$(mktemp -d); bash -c \'cd "$D" && rm -rf build\'', 'D=/tmp/a bash -c \'rm -rf "$D"\'', 'D=$(mktemp -d); eval \'cd "$D" && rm -rf build\'',
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && python3 -m venv .venv && . .venv/bin/activate && pip install x',
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && .venv/bin/python -m pip install x', 'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT', 'bash -euo pipefail check.sh', 'conda run -n x pytest',
+    'trap \'rm -rf "$D"\' EXIT\nD=$(mktemp -d)', '(D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT)',
+    'git format-patch --stdout -1', 'git format-patch -o/tmp/x -1', 'git format-patch --output-directory=/tmp/x -1', 'npm audit', 'yarn --version', 'chmod -x /tmp/f',
 )
 BLOCKED = (
     'rg foo f; ssh h ls', 'rg foo f | ssh h tee x', 'rg foo f\nssh h ls', 'rg "$(ssh h ls)" f', 'cat <(ssh h cat f)',
@@ -522,6 +538,43 @@ BLOCKED = (
     'D=$(mktemp -d) && ln -s /home/u/project $D && cd $D/project && rm -rf src', 'ln -s /home/u /tmp/no-l && bash -c "rm -rf /tmp/no-l/project"',
     'ln -s /tmp/no-b /tmp/no-a; ln -s /home/u /tmp/no-b; touch /tmp/no-a/f', 'ln -s /tmp/no-a /tmp/no-a; touch /tmp/no-a/f',
     '(cd /tmp && ls); echo y > f', 'pushd /tmp && popd && echo > f', 'cd /tmp && cd - && echo > f',
+    # a cd that may have been skipped, or ran elsewhere
+    '[ -n "$CI" ] && cd /tmp\ngit reset --hard', 'if a; then cd /tmp; fi; git stash', 'if a; then cd /tmp; else rm -rf build; fi', 'f() { cd /tmp; }\nrm -rf build',
+    'for d in a b; do cd /tmp; done; rm -rf build', 'case $1 in a) cd /tmp;; b) rm -rf build;; esac', 'cd /tmp && server &\nrm -rf build', 'ls | cd /tmp; rm -rf build',
+    'cd /tmp/no-c && (ls)\nrm -rf build', 'cd /tmp/no-c; cp a b', 'cd /tmp/no-c; echo x > f', 'cd /tmp/no-c; cd sub && rm -rf build', '! cd /tmp && rm -rf build', '[ -d x ] || cd /tmp && rm -rf build',
+    'cd /tmp || exit 1 & rm -rf build', 'cd /tmp/no-c || exit 1 | rm -rf build', 'cd /tmp/no-c || { echo no; exit 1; } | rm -rf build', 'cd /tmp/no-c || return 1\nrm -rf build',
+    'cd /tmp/no-c; if a; then cd /tmp/no-c || exit 1; fi; rm -rf build', 'A=$(git rev-parse x) && cd /tmp\ngit checkout $A', 'X=$((cd /tmp; ls); rm -rf build)\necho $((1 + 1))',
+    'cd /tmp && ls | if cd -; then rm -rf build; fi', 'cd /tmp && if a; then cd -; else cd /tmp; fi; rm -rf build', '(ls) | cd /tmp && rm -rf build', '! D=$(mktemp -d) && cd /tmp; rm -rf build',
+    '{ case x in a) cd /tmp;; b) rm -rf build;; esac; }', 'X=$(case x in a) ls;; b) rm -rf build;; esac)', 'case x in (a) rm -rf build;; esac', 'rm -rf build | case x in a) ls;; esac', 'rm -rf build\ncd /tmp\necho "open',
+    'time if a; then cd /tmp; fi; git stash', '(cd /tmp; ls)\nrm -rf build\necho "open', 'cd /tmp/my folder; rm -rf build',
+    # a branch or a loop ends at its else or done, also for what is read before the next command ends; if( needs no space
+    'if a; then cd /tmp || exit 1; else (rm -rf build); fi', 'if a; then cd /tmp || exit 1; else echo $(rm -rf build); fi', 'for d in a; do cd /tmp || exit 1; done < <(rm -rf build)',
+    'if(rm -rf build); then ls; fi', 'if a; then for((i=0;i<3;i++)); do ls; done; cd /tmp; fi; rm -rf build', 'function f () { cd /tmp || exit 1; }; rm -rf build', 'function f(rm -rf build)',
+    # $PWD, a hard link and mkdir after a cd that may have failed
+    'cd /tmp/no-c; rm -rf $PWD/build', 'cd /tmp/no-c; ln f /tmp/no-l && echo x > /tmp/no-l', 'cd /tmp/no-c; mkdir -p sub; cd /tmp/no-c/sub; rm -rf build',
+    # the end of $((...)), and what a pipe hands to a shell
+    'echo "$(x=$((1 + (2)))\nrm -rf build\n)"', '((i = $(rm -rf build; echo 1)))', "if a; then echo 'rm -rf build' | sh; fi", "time echo 'rm -rf build' | sh", "echo -e 'rm -rf build' | sh", "printf '%s\\n' 'rm -rf build' | bash",
+    # set -e ends the script only outside ||, $(...) and a pipe, and a new bash starts without it
+    'set -e\ncd /tmp/no-c || ls\nrm -rf build', 'set -e; set +e; cd /tmp/no-c; rm -rf build', "set -e; bash -c 'cd /tmp/no-c; rm -rf build'", 'set -e; X=$(cd /tmp/no-c; rm -rf build)', 'set -e | ls; cd /tmp/no-c; rm -rf build',
+    'f() { set -e; }\ncd /tmp/no-c; rm -rf build', 'ls /no && set -e\ncd /tmp/no-c\nrm -rf build', 'set -e; if cd /tmp/no-c; rm -rf build; then ls; fi',
+    'set -e; if a; then set +e; fi; cd /tmp/no-c; rm -rf build', 'set -e; set +o errexit; cd /tmp/no-c; rm -rf build',
+    # a folder that may not be there: clone fails when it was run before, cp when a name is wrong, mkdir without its parent
+    'git clone -q . /tmp/no-c && cd /tmp/no-c\ngit reset --hard', 'git worktree add --detach /tmp/no-c HEAD && cd /tmp/no-c\ngit reset --hard', 'cp -r . /tmp/no-c; cd /tmp/no-c/src; sed -i s/a/b/ f',
+    'mkdir /tmp/no-c/x; cd /tmp/no-c/x; rm -rf build', 'test -f a && mkdir -p /tmp/no-c; cd /tmp/no-c; rm -rf build', 'if a; then mkdir -p /tmp/no-c; fi\ncd /tmp/no-c\nrm -rf build',
+    'mkdir -p /tmp/no-c; rm -rf /tmp/no-c; cd /tmp/no-c; rm -rf build', "bash -c 'cd /tmp/no-c; rm -rf build'; mkdir -p /tmp/no-c", 'D=$(mktemp -d); cd $D/typo; rm -rf build',
+    'mkdir -p /tmp/no-c; (rm -rf /tmp/no-c); cd /tmp/no-c; rm -rf build', 'mkdir -p /tmp/no-c; rm -rf /tmp/no-c | cat; cd /tmp/no-c; rm -rf build', 'D=$(mktemp -d); rm -rf $D; cd $D; rm -rf build',
+    # what a pipe, a chain in the background, (...) or a new bash does not pass on
+    'D=/tmp/a | ls; rm -rf $D', 'D=/tmp/a && ls & rm -rf $D', 'D=$(mktemp -d); bash -c \'cd "$D" && rm -rf build\'', "D=$(mktemp -d); bash <<'E'\ncd $D && rm -rf build\nE",
+    '(. /tmp/v/bin/activate); pip install x', 'python3 -m venv /tmp/v && . /tmp/v/bin/activate && uv add x',
+    'TMPDIR=build; bash -c \'rm -rf "$TMPDIR/x"\'', 'uv add -p /tmp/v/bin/python x', 'git init --template /tmp/t .',
+    # runners, shell options and traps
+    "bash -euo pipefail -c 'rm x'", "bash --rcfile f +x -c 'rm x'", "trap 'rm -rf src' EXIT", "trap -- 'rm -rf src' EXIT", 'uv run --with x rm -r build', 'conda run -n e pip install x', 'npx -p x rm a',
+    'uvx --from x rm a', 'pipx run rm a', 'pnpm dlx rm a', 'mise x -- rm a', 'timeout --signal KILL 5 rm x',
+    'time -f %e rm x', 'D=$(mktemp -d); trap \'rm -rf "$D"\' EXIT; D=/home/u/x',
+    # a copied environment installs into the original
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && .venv/bin/pip install x', 'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && . .venv/bin/activate && pip install x',
+    'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && . .venv/bin/activate && uv pip install x',
+    'pip3.11 install x', 'npm audit fix', 'go mod tidy', 'chmod -x f', 'git format-patch -1', 'git init', 'git init /home/u/x',
 )
 # Remote and device rules hold in every agent of this plugin.
 REMOTE_BLOCKED = (
@@ -531,6 +584,7 @@ REMOTE_BLOCKED = (
     "python3 - <<E\nopen('/dev/ttyUSB0')\nE", 'cat <<E\n$(ssh h ls)\nE', '/usr/bin/ssh h', 'ssh.exe h', '`ssh h`', 'a && (b; ssh h)',
     'screen /dev/ttyUSB0 115200', 'minicom -D /dev/serial/by-id/usb-1', 'cat /dev/tty.usbserial-10', 'cat /dev/cu.usbmodem1',
     'case "$(ssh host uname)" in Linux) echo a;; esac', 'expect -c "spawn ssh host"', 'sudo --user x ssh host', 'while read l; do ssh $l; done < hosts', 'sh <<E\nssh h ls\nE', 'rtk proxy ssh h ls', 'uv run ssh h', 'direnv exec . ssh h',
+    'if(ssh h ls); then ls; fi', 'while(ssh h ls); do ls; done',
     'cat /dev/gpiochip0', 'cat /dev/hidraw0', 'gpioset gpiochip0 1=1', 'i2cset -y 1 0x40 0 1', 'ip link set can0 up',
     'sudo ip link set dev can0 type can bitrate 500000', 'ifconfig can0 up',
     'ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist x', 'ros2 service call /e_stop std_srvs/srv/Trigger', 'ros2 action send_goal /move a b',
@@ -538,6 +592,14 @@ REMOTE_BLOCKED = (
     'source /opt/ros/humble/setup.bash && ros2 topic pub /cmd_vel a b', 'esptool.py write_flash 0 fw.bin', 'python3 -m esptool write_flash 0 fw.bin',
     'openocd -f board.cfg -c "program fw.elf"', 'avrdude -p m328p -U flash:w:f.hex', 'st-flash write fw.bin 0x8000000', 'pio run -t upload',
     'platformio run --target upload', 'idf.py build flash', 'west flash', 'arduino-cli upload -p COM3 .', 'arduino-cli compile -u .',
+    "bash -euo pipefail -c 'ssh h ls'", 'bash -euo pipefail <<E\nssh h ls\nE', 'bash -s -- a <<E\nssh h ls\nE', 'bash /dev/stdin <<E\nssh h ls\nE', "trap 'ssh h stop' EXIT",
+    'conda run -n ros ros2 topic pub /cmd_vel a b', 'uv run --with python-can cansend can0 1#1', 'uv tool run --from a ssh h', "npx -c 'ssh h'", 'pnpm --filter x exec ssh h', 'sudo --chdir /x ssh h',
+    'probe-rs run a.elf', 'espflash flash a.elf', 'cargo flash --chip x', 'cargo embed', 'stm32flash -w a.bin /dev/x', 'nrfutil device program', 'idf.py erase_flash', 'idf.py -p COM3 app-flash',
+    'pio test', 'pio test -e uno', 'pio debug', 'pio run -t erase', 'python3 -m platformio run -t upload', 'west build -t flash', 'make flash', 'ninja -C build flash', 'cmake --build b --target flash',
+    'isotpsend -s 1 -d 2 can0', 'python3 -m can.player -c can0 a.log', 'canplayer can0=vcan0 -I a.log', 'cat /dev/ttymxc1', 'echo 17 > /sys/class/gpio/export', 'find . -exec cat /dev/ttyUSB0 {} \\;',
+    'pyocd flash -e chip fw.hex', 'pyocd load --erase chip a.bin', 'slcand -o -c -s6 ttyUSB0 vcan0', 'canplayer -I vcan0.log', 'time -f %e ssh h ls',
+    'grep --color x /dev/ttyUSB0', 'jq -M . /dev/ttyUSB0', "set -a; P=/dev/ttyUSB0; set +a; bash -c 'cat $P'",
+    'ansible-playbook -i hosts deploy.yml', 'ansible all -m ping', 'ssh h ls --help', 'sshpass -p x ssh h --version', 'cansend can0 1#1 --help', 'pipx run esptool write_flash 0 f', 'sudo ' * 3000 + 'ls',
 )
 REMOTE_ALLOWED = (
     'pytest tests/', 'git commit -m "Fix ssh key parsing"', 'gh pr create --title a --body "use ssh > telnet; ssh h"',
@@ -549,6 +611,10 @@ REMOTE_ALLOWED = (
     'ros2 topic list', 'ros2 topic echo /odom', 'ros2 topic pub --help', 'ros2 param get /base max_speed', 'ros2 pkg create pub', 'rostopic echo /odom',
     'colcon build', 'pio run', 'pio test -e native', 'idf.py build', 'west build -b x', 'arduino-cli compile .', 'esptool.py elf2image a.elf',
     'openocd --version', 'rg "ros2 topic pub" src/', 'pip install esptool',
+    'cansend vcan0 1#1', 'candump vcan0,0:0', 'cangen vcan1 -g 4', 'cansend --help', "rg --type py '/dev/ttyUSB0'", "find . -name '*.py' -exec grep -n '/dev/ttyUSB0' {} +", 'cat /dev/tty',
+    'nrfutil device list', 'canplayer vcan0=can0 -I a.log', "rg --color never -g '*.py' /dev/ttyUSB0 src",
+    'pio run -e upload_test', 'pio test --without-uploading --without-testing', 'pio test --list-tests', 'make test', 'make flash-docs', 'make -n flash', 'make -C flash test', 'probe-rs list', 'cargo test flash', 'uv run --with pytest pytest -k ssh',
+    'ansible-playbook --syntax-check a.yml', 'ssh -G h',
 )
 
 
@@ -595,6 +661,18 @@ class TestGuardHook(unittest.TestCase):
                 self.assertEqual(_shell_call(command, agent), (None, None), agent)
         # The main session, also as `claude --agent model-routing:reviewer`, which sets agent_type but no agent_id
         self.assertEqual(_shell_call('ssh h ls', agent_id=None), (None, None))
+
+    def test_agents_start_only_agents_the_guard_watches(self):
+        inside = {'tool_name': 'Agent', 'agent_type': 'model-routing:architect', 'agent_id': 'a1'}
+        for target in ('general-purpose', 'implementer', 'other-plugin:reviewer', None):
+            self.assertEqual(guard.evaluate({**inside, 'tool_input': {'subagent_type': target}})[0], 'deny', target)
+        call = {'tool_input': {'subagent_type': 'model-routing:scout'}}
+        self.assertEqual(guard.evaluate({**inside, **call}), (None, None))
+        call = {'tool_input': {'subagent_type': 'general-purpose'}}
+        for who in ({'agent_id': None}, {'agent_type': 'my-agent'}):    # the main session, someone else's agent
+            self.assertEqual(guard.evaluate({**inside, **who, **call}), (None, None), who)
+        with mock.patch.dict(os.environ, MODEL_ROUTING_GUARD='all'):    # then it watches every agent
+            self.assertEqual(guard.evaluate({**inside, **call}), (None, None))
 
     def test_off_switch(self):
         with mock.patch.dict(os.environ, MODEL_ROUTING_GUARD='off'):
@@ -677,6 +755,28 @@ class TestGuardHook(unittest.TestCase):
                 self.assertEqual(_shell_call(f'D=$(mktemp -d) && cp -r . "$D" && cd "$D" && {cmd}', cwd=tree)[0], 'deny', cmd)
             self.assertIn('git clone -q . "$D"', _shell_call('git stash', cwd=tree)[1])
             self.assertEqual(_shell_call('D=$(mktemp -d) && git clone -q . "$D" && cd "$D" && git reset --hard HEAD~1', cwd=tree), (None, None))
+
+    @unittest.skipUnless(os.path.isdir('/tmp'), 'needs /tmp')
+    def test_a_second_run_finds_the_folders_of_the_first(self):
+        with tempfile.TemporaryDirectory(dir='/tmp') as there:
+            # clone and mkdir fail then, the && chain ends in the project, and the next line still runs
+            for make in (f'git clone -q . {there}', f'git clone -q . {there} --depth 1', f'mkdir {there}', f'git worktree add {there} HEAD'):
+                for start in ('', 'set -e\n'):
+                    self.assertEqual(_shell_call(f'{start}{make} && cd {there}\ngit reset --hard')[0], 'deny', make)
+                self.assertEqual(_shell_call(f'{make}; cd {there}\nrm -rf build'), (None, None), make)
+            self.assertIn('join every step', _shell_call(f'mkdir {there} && cd {there}\nrm -rf build')[1])
+            self.assertEqual(_shell_call(f'mkdir -p {there} && cd {there}\nrm -rf build'), (None, None))
+            for remove in (f'rm -rf {there}', f'git worktree remove {there}'):
+                self.assertEqual(_shell_call(f'{remove}\ncd {there}\nrm -rf build')[0], 'deny', remove)
+            # what a copied pip or activate names decides where it installs
+            bin_ = os.path.join(there, 'v', 'bin')
+            os.makedirs(bin_)
+            for home, want in ((there, None), ('/home/u/project', 'deny')):
+                for name, text in (('pip', f'#!{home}/v/bin/python\n'), ('activate', f'VIRTUAL_ENV="{home}/v"\n')):
+                    with open(os.path.join(bin_, name), 'w', encoding='utf-8') as f:
+                        f.write(text)
+                for cmd in (f'{bin_}/pip install x', f'. {bin_}/activate && pip install x', f'. {bin_}/activate && uv pip install x'):
+                    self.assertEqual(_shell_call(cmd)[0], want, (home, cmd))
 
     @unittest.skipUnless(os.name == 'posix' and os.path.isdir('/tmp'), 'needs links')
     def test_links_on_disk_are_followed(self):
