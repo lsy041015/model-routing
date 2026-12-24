@@ -7,8 +7,10 @@
    - Asks the user to confirm effort="max" (RULES.md: only when the user names it).
    - Blocks Mode: review on write-capable agents, Mode: implement on read-only agents.
    - Nudges via additionalContext when a write-agent brief omits a runnable check.
+   - Keeps these agents from starting agents the guard does not watch.
 3. PreToolUse(SHELL_TOOLS), only inside this plugin's subagents:
-   - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes.
+   - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes,
+     and commands that drive a robot (ros2 topic pub) or write firmware (openocd).
    - In reviewer, reviewer-lite and researcher, also blocks commands that change files outside the
      temp folder, git state, installed packages or services.
 
@@ -33,35 +35,68 @@ READONLY_BASH_AGENTS = {'reviewer', 'reviewer-lite', 'researcher'}
 # Every tool that takes a shell `command`; keep the PreToolUse matcher in hooks.json in step.
 SHELL_TOOLS = {'Bash', 'PowerShell', 'Monitor', 'mcp__terminal__run_in_terminal'}
 
-MODE_REVIEW_RE = re.compile(r'(?im)^\s*mode\s*:\s*review\b')
-MODE_IMPLEMENT_RE = re.compile(r'(?im)^\s*mode\s*:\s*implement\b')
+MODE_REVIEW_RE = re.compile(r'(?im)^[ \t]*mode\s*:\s*review\b')
+MODE_IMPLEMENT_RE = re.compile(r'(?im)^[ \t]*mode\s*:\s*implement\b')
 CHECK_HINT_RE = re.compile(r'(?i)\b(checks?|tests?|pytest|unittest|vitest|jest|ctest|verify|build|lint|eslint|tsc|mypy|ruff)\b|\brun\s*:\s*\S')
 
 # --- what a command is ---
-REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'ssh-copy-id',
+REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'ssh-copy-id', 'ansible', 'ansible-playbook',
           'enter-pssession', 'new-pssession', 'invoke-command'}
-BUS_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'slcand', 'gpioset', 'gpioget', 'gpiomon',
-             'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer'}
-CAN_INTERFACE = re.compile(r'(?:sl)?can\d+$')  # vcan is virtual: simulation only
-DEVICE = re.compile(r'(?<![\w.-])/dev/(?:ttyUSB|ttyACM|ttyAMA|ttyS\d|ttyTHS|spidev|i2c-|gpiochip|hidraw|can\d|serial|tty\.|cu\.)')
-MENTIONS = {'echo', 'printf', 'git', 'gh', 'glab', 'ls', 'stat', 'test', '[', '[['}  # only name a device, never open it
+REMOTE_READING = {'-V', '-G', '-Q', '--help', '--version', '--syntax-check', '--list-hosts', '--list-tasks'}   # as the first word only
+BUS_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'cansniffer', 'cansequence', 'cangw', 'isotpsend', 'isotprecv', 'slcand',
+             'gpioset', 'gpioget', 'gpiomon', 'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer'}
+# Commands that move a robot, by their first one or two operands. A simulation looks the same from here: main runs those.
+ROBOT_COMMANDS = {
+    'ros2': {'topic pub', 'service call', 'action send_goal', 'param set', 'param load', 'lifecycle set', 'control switch_controllers',
+             'control set_controller_state', 'control set_hardware_component_state', 'control load_controller', 'control unload_controller'},
+    'rostopic': {'pub'}, 'rosservice': {'call'}, 'rosparam': {'set', 'load'},
+    'west': {'flash', 'debug', 'debugserver', 'attach', 'rtt'}, 'arduino-cli': {'upload', 'monitor', 'burn-bootloader'}, 'pio': {'device monitor', 'debug'},
+    'cargo': {'flash', 'embed', 'espflash flash', 'espflash monitor'},
+}
+# Build tools that write to a board when their arguments, read as one line, hold one of these.
+FLASH_TARGET = r'(?:-t ?|--target[= ])flash'
+UPLOADS = {'pio': r'(?:-t ?|--target[= ])(?:upload\w*|program|erase|monitor|bootloader|fuses)', 'arduino-cli': r'-u|--upload', 'west': FLASH_TARGET,
+           'idf.py': r'(?:[\w-]+[-_])?flash|monitor|openocd|gdb\w*|erase\S*|efuse[-_](?:burn|write)\S*', 'cmake': FLASH_TARGET,
+           'make': '(?<!-[CfI] )flash', 'ninja': '(?<!-[Cf] )flash'}
+FLASHERS = {'esptool', 'espefuse', 'avrdude', 'openocd', 'pyocd', 'st-flash', 'stm32_programmer_cli', 'dfu-util', 'picotool',
+            'jlinkexe', 'nrfjprog', 'nrfutil', 'bossac', 'teensy_loader_cli', 'espflash', 'stm32flash', 'probe-rs', 'cargo-flash', 'cargo-embed'}
+FLASHER_OFFLINE = {'version', 'elf2image', 'merge_bin', 'merge-bin', 'image_info', 'image-info', 'save-image', 'partition-table',
+                   'pkg', 'settings', 'chip', 'list'}   # these only work on files or list what there is
+CAN_INTERFACE = re.compile(r'(?:sl)?can\d')  # vcan is virtual: simulation only
+DEVICE = re.compile(r'(?<![\w.-])(?:/dev/(?:tty(?!s\d)[A-Za-z.]|spidev|i2c-|gpiochip|hidraw|can\d|serial|cu\.)|/sys/class/(?:gpio|pwm)/)')
+MENTIONS = {'echo', 'printf', 'git', 'gh', 'glab', 'ls', 'stat', 'test', '[', '[[', 'find'}  # only name a device, never open it
 PATTERN_FIRST = {'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'sed', 'awk', 'gawk', 'mawk', 'jq'}  # first operand is text
+# Options whose value is not that text. --color has one in rg only: grep --color x f
+PATTERN_VALUES = set('-f -A -B -C -m --after-context --before-context --context --max-count --include --exclude --exclude-dir'.split())
+RG_VALUES = PATTERN_VALUES | set('-g -t -T -j -M -d --glob --iglob --type --type-not --threads --max-depth --max-columns --color --sort'.split())
 
 SHELLS = {'sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'fish'}
 # Commands that run the command after them: (options that take a value, operands before that command).
 WRAPPERS = {
-    'sudo': ('-u -g -h -p -C -r -t -T -U -D --user --group', 0), 'spawn': ('', 0), 'doas': ('-u -C', 0), 'env': ('-u -C', 0), 'nohup': ('', 0),
-    'setsid': ('', 0), 'command': ('', 0), 'builtin': ('', 0), 'exec': ('-a', 0), 'time': ('-f -o', 0),
-    'nice': ('-n', 0), 'ionice': ('-c -n -p', 0), 'stdbuf': ('-i -o -e', 0), 'timeout': ('-k -s', 1),
-    'watch': ('-n', 0), 'strace': ('-e -o -p -s', 0), 'xargs': ('-I -n -P -L -d -s -a -E', 0),
+    'sudo': ('-u -g -h -p -C -r -t -T -U -D -R --user --group --host --prompt --chdir --chroot --close-from --role --type --other-user '
+             '--command-timeout', 0),
+    'spawn': ('', 0), 'doas': ('-u -C', 0), 'env': ('-u -C --unset --chdir', 0), 'nohup': ('', 0),
+    'setsid': ('', 0), 'command': ('', 0), 'builtin': ('', 0), 'exec': ('-a', 0), 'time': ('-f -o --format --output', 0),
+    'nice': ('-n --adjustment', 0), 'ionice': ('-c -n -p --class --classdata --pid', 0),
+    'stdbuf': ('-i -o -e --input --output --error', 0), 'timeout': ('-k -s --kill-after --signal', 1),
+    'watch': ('-n --interval', 0), 'strace': ('-e -o -p -s', 0),
+    'xargs': ('-I -n -P -L -d -s -a -E --max-args --max-procs --max-chars --delimiter --arg-file --process-slot-var', 0),
 }
 # Tools that run the command after one of these words: `uv run ssh host`.
+CONDA = ('conda', 'mamba', 'micromamba')
 RUNNERS = {'rtk': {'proxy'}, 'npx': set(), 'bunx': set(), 'uvx': set(), 'busybox': set(), 'direnv': {'exec'},
-           **{t: {'run', 'exec'} for t in ('uv', 'poetry', 'pipenv', 'pixi', 'hatch', 'conda', 'mamba', 'mise')},
-           **{t: {'exec', 'x'} for t in ('npm', 'pnpm', 'yarn', 'bun', 'bundle')}}   # their `run` takes a script name
+           **{t: {'run', 'exec', 'x'} for t in ('uv', 'pipx', 'poetry', 'pipenv', 'pixi', 'hatch', 'mise', *CONDA)},
+           **{t: {'exec', 'x', 'dlx'} for t in ('npm', 'pnpm', 'yarn', 'bun', 'bundle')}}   # their `run` takes a script name
+# The options of those tools that take a value. -n is one for conda only: uv and poetry have a flag of that name.
+RUNNER_VALUES = set('-p -e -w -C -i -f -F -P --with --with-editable --with-requirements --from --python --extra --group --only-group --no-group '
+                    '--env-file --package --project --directory --index --index-url --extra-index-url --default-index --config-file --cache-dir '
+                    '--find-links --constraints --overrides --color --resolution --prerelease --exclude-newer --name --prefix --cwd '
+                    '--environment --manifest-path --spec --workspace --dir --filter'.split())
 # Commands that run another one somewhere in their arguments: every argument is tried as a command.
 LAUNCHERS = {'tmux', 'screen', 'expect', 'parallel', 'su', 'flock', 'script', 'entr', 'chroot', 'unshare', 'nsenter'}
-RESERVED = {'{', '}', '!', 'if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'esac', 'coproc'}
+RESERVED = {'{', '}', '!', 'if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'esac', 'coproc', 'time'}
+BLOCK_START = {'if', 'while', 'until', 'for', 'select', 'case', '{'}     # what is inside may not run
+BLOCK_END = {'elif', 'else', 'fi', 'done', 'esac', '}'}
 
 DELETERS = {'rm', 'rmdir', 'unlink', 'shred', 'mv', 'chmod', 'chown', 'chgrp'}
 WRITERS = {'truncate', 'touch', 'tee'}
@@ -77,24 +112,25 @@ GIT_READING = {  # subcommands that both read and write: first operands that onl
     'submodule': {None, 'status', 'summary'}, 'sparse-checkout': {'list'}, 'remote': {None, 'show', 'get-url'},
 }
 # A worktree shares branches, tags and stashes with the user's repository; only these stay inside its folder.
-GIT_WORKTREE_LOCAL = {'add', 'apply', 'bisect', 'checkout', 'clean', 'mv', 'read-tree', 'restore', 'rm', 'sparse-checkout',
+GIT_WORKTREE_LOCAL = {'add', 'apply', 'bisect', 'checkout', 'clean', 'format-patch', 'mv', 'read-tree', 'restore', 'rm', 'sparse-checkout',
                       'switch', 'update-index'}
 GH_READING = {None, 'view', 'list', 'diff', 'checks', 'status', 'watch', 'download', 'clone', 'verify', 'get', 'token',
               'issues', 'prs', 'repos', 'code', 'commits', 'check', 'lint', 'trace', 'item-list', 'field-list'}
 GIT_LISTING = re.compile(r'-[larvn]\w*$|--(?:list|all|remotes|contains|no-contains|merged|no-merged|points-at|sort|format|show-current|verify)\b')
-PACKAGE_VERBS = {'install', 'uninstall', 'add', 'remove', 'upgrade', 'update', 'ci', 'i', 'un', 'rm', 'link', 'sync', 'get'}
+PACKAGE_VERBS = {'install', 'uninstall', 'add', 'remove', 'upgrade', 'update', 'ci', 'i', 'un', 'rm', 'link', 'sync', 'get',
+                 'clean-install', 'purge', 'autoremove', 'audit fix', 'mod tidy', 'mod init', 'mod edit', 'mod vendor'}
 PUBLISH_VERBS = {'publish', 'unpublish', 'push', 'upload'}
-PACKAGE_MANAGERS = {'pip', 'pip3', 'pipx', 'uv', 'npm', 'pnpm', 'yarn', 'bun', 'apt', 'apt-get', 'dnf', 'yum', 'brew',
-                    'cargo', 'gem', 'poetry', 'conda', 'mamba', 'go', 'snap', 'bundle', 'composer', 'twine'}
+PACKAGE_MANAGERS = {'pip', 'pipx', 'pipenv', 'uv', 'npm', 'pnpm', 'yarn', 'bun', 'apt', 'apt-get', 'dnf', 'yum', 'brew',
+                    'cargo', 'gem', 'poetry', *CONDA, 'go', 'snap', 'bundle', 'composer', 'twine'}
 PACKAGE_FOLDER_OPTIONS = {'--prefix', '-C', '--dir', '--manifest-path', '--directory', '--project', '--cwd', '-t', '--target',
-                          '--python'}
-PROJECT_LOCAL = {'uv', 'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'go', 'poetry', 'bundle', 'composer'}
-PACKAGE_VALUE_OPTIONS = PACKAGE_FOLDER_OPTIONS | {'-w', '--workspace', '--filter', '-o', '-n', '-p', '--name'}
+                          '--python', '-p'}
+PROJECT_LOCAL = {'uv', 'pipenv', 'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'go', 'poetry', 'bundle', 'composer'}
+PACKAGE_VALUE_OPTIONS = PACKAGE_FOLDER_OPTIONS | {'-w', '--workspace', '--filter', '-o', '-n', '--name'}
 SERVICE_VERBS = {'start', 'stop', 'restart', 'reload', 'enable', 'disable', 'mask', 'unmask', 'kill', 'daemon-reload',
-                 'load', 'unload', 'bootstrap', 'bootout', 'kickstart'}
+                 'load', 'unload', 'bootstrap', 'bootout', 'kickstart', 'reload-or-restart', 'try-restart', 'isolate', 'reboot', 'poweroff'}
 
 SAFE_TARGET = re.compile(r'/dev/(?:null|stdout|stderr|tty|fd/\d+)$|\$null$|NUL$')
-MKTEMP = '/tmp/.mktemp'      # stands for whatever $(mktemp) prints
+MKTEMP = '/tmp/.mktemp'      # with a number: stands for what one $(mktemp) prints
 ITEMS = '\x1f'               # joins the items of an array; str.split() and \s take it for a space
 UNKNOWN = '$(...)'           # stands for text only known at run time; a leading $ is never a temp path
 
@@ -103,8 +139,11 @@ VARIABLE = re.compile(r'\$([A-Za-z_]\w*|[?$!#@*\-\d])')
 BRACED = re.compile(r'\$\{([A-Za-z_]\w*)')
 REDIRECT = re.compile(r'&>>?|<<<|<<-?|<>|<&|<|>>|>\||>&|>')
 PLAIN = re.compile(r'''[^\s\\'"$`#<>()&;|]+''')
-OR_LEAVE = re.compile(r'\|\|\s*(?:\{\s*)?(?:echo\b[^;&|\n]*(?:>&2\s*)?[;\n]\s*)?(?:exit|return)\b')
+LEAVE = r'exit\b[^;&|\n})]*'
+OR_LEAVE = re.compile(r'\|\|\s*(?:' + LEAVE + r'|\{\s*(?:echo\b[^;&|\n]*(?:>&2\s*)?[;\n]\s*)?' + LEAVE + r'[;\n]\s*\}\s*)'
+                      r'(?=$|[;\n)}]|&&|\|\|)')      # in a pipe or with & the exit ends only a shell of its own
 SEPARATOR = re.compile(r'&&|\|\||\|&|[;&|\n]')
+ARITHMETIC = re.compile(r'\$?\(\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)\)')     # else ((ls); ls) is a subshell in another
 
 
 class _Unbalanced(ValueError):
@@ -112,33 +151,57 @@ class _Unbalanced(ValueError):
 
 
 class _Command:
-    def __init__(self, words, files, stdin, feeds, cwd, sure, venv):
-        self.words, self.files, self.stdin = words, files, stdin
+    def __init__(self, words, files, stdin, feeds, shell):
+        self.judged = set()         # launcher calls already found harmless, so nested ones are read once
+        self.words = words[next((i for i, w in enumerate(words) if w not in RESERVED), len(words)):]
+        self.files, self.stdin = files, stdin
         self.feeds = feeds          # the commands piped into this one
-        self.cwd, self.sure, self.venv = cwd, sure, venv
+        self.state, self.gone = shell._state(), shell.gone      # what a script in its arguments starts with
+        self.cwd, self.sure, self.venv = shell.cwd, shell.sure, shell.venv
 
 
 class _Shell:
     """Just enough of a shell reader to tell the commands that run from text that only looks like one."""
 
-    def __init__(self, src, readonly=False, project='', scratch='', variables=None, cwd=None, sure=0, depth=0):
+    def __init__(self, src, readonly=False, project='', scratch='', depth=0):
         self.src, self.readonly, self.project, self.scratch = src, readonly, project, scratch
-        self.variables = dict(variables or {})
-        self.cwd = cwd      # folder a `cd` in this command moved to; None: still where the session is
-        self.sure = sure    # 0: the cd may have failed, 1: it worked for this && chain, 2: it worked
+        # The state: values are replaced, never changed in place, so that a saved one stays as it was.
+        self.variables, self.exported = {}, frozenset({'TMPDIR', 'TMP', 'TEMP'})    # -a in exported: set -a holds
+        self.cwd = None     # folder a `cd` in this command moved to; None: still where the session is
+        self.sure = 0       # how sure that cd is. 0: it may have failed or been skipped, 1: it worked as long as this && chain
+                            # goes on, 2: it surely worked
+        self.venv = None    # whether the active virtual environment is one in the temp folder; None: none is active
+        self.errexit = False        # set -e holds here, outside branches, functions, (...) and chains
+        self.loose = False          # a set +e in one of these may switch it off
+        self.gone = ()              # what this command removes, in order, so a cd into it may fail
+        self.made = frozenset()     # (folder, len(gone) then) of what it makes with mkdir, so a cd into it works before it is on disk
+        self.links = {}     # links this command makes: path -> what it points to, None when unknown
         self.depth, self.out = depth, []
-        self.venv = False   # a virtual environment in the temp folder is active
-        self.errexit = False
+        self.reached = True # the next command surely runs; None: it follows a ||, so what comes after it runs either way
+        self.blocks = []    # (its first word, the state, before) of each open branch, loop, function body and (...)
+        self.before = None  # the state at the start of this chain of && and ||
         self.adds_worktree = 'worktree add' in src
-        self.clones = bool(re.search(r'\bgit (?:clone|init)\b', src))
+        self.clones = bool(re.search(r'\bgit(?: -\S+(?: [^\s-]\S*)?)* (?:clone|init)\b', src))
+        self.makes_venv = bool(re.search(r'(?:-m|uv) venv\b|\bvirtualenv\b', src))
+        self.copies = bool(re.search(r'\b(?:cp|rsync) (?:-\S+ )*-(?:\w*[aRr]|-archive|-recursive)', src))
+
+    def _state(self):
+        """What a shell of its own - (...), $(...), each command of a pipeline, a chain in the background - does not change outside."""
+        return self.cwd, self.sure, self.variables, self.exported, self.venv, self.errexit, self.made
+
+    def _restore(self, state):
+        self.cwd, self.sure, self.variables, self.exported, self.venv, self.errexit, self.made = state
 
     # --- reading ---
 
     def read(self):
+        state = self._state()
         try:
             self._commands(0)
-        except (_Unbalanced, RecursionError):  # the shell would refuse this too; check the bare words
-            self.src, self.out = re.sub(r'["\'`(){}$]', ' ', self.src), []
+        except (_Unbalanced, RecursionError):  # the shell would refuse this too; check the bare words, where no cd counts
+            self._restore(state)
+            self.src = re.sub(r'\b(?:cd|pushd)\b', 'popd', re.sub(r'["\'`(){}$]', ' ', self.src))
+            self.out, self.blocks, self.reached = [], [], True
             self._commands(0)
         return self
 
@@ -149,14 +212,21 @@ class _Shell:
         pipeline = []       # commands of this pipeline, without those inside $(...)
         heredocs = []       # (delimiter, strip tabs, quoted, stdin list of its command)
         word = redirect = None
-        quoted = False
+        quoted = compound = piped = False   # compound: a (...) or ((...)) just ended; piped: the last separator was |
+        opened = len(self.blocks)           # open blocks at the start of this command
+        if not data:
+            self.before = self._state()
 
         def end_word():
-            nonlocal word, redirect, quoted
+            nonlocal words, word, redirect, quoted
             if word is None:
                 return
             if redirect is None:
                 words.append(word)
+                if not data and all(w in RESERVED for w in words[:-1]):
+                    self._branch(word)      # at once: the $(...) in else $(...) is in the new branch
+                elif not data and words[-2] == 'function' and all(w in RESERVED for w in words[:-2]):
+                    words = words[:-2]      # function f: its body comes next
             elif redirect in ('<<', '<<-'):
                 heredocs.append((word, redirect == '<<-', quoted, stdin))
             elif redirect == '<<<':
@@ -164,23 +234,38 @@ class _Shell:
             elif not (redirect in ('>&', '<&') and re.match(r'\d*-?$', word)):
                 files.append((redirect, word))
             word, redirect, quoted = None, None, False
+            if words[-1:] == ['in'] and words[-3:-2] == ['case'] and all(w in RESERVED for w in words[:-3]):
+                end_command(';')    # case x in: its patterns come next
 
         def end_command(separator):
-            nonlocal words, files, stdin, start
+            nonlocal words, files, stdin, start, compound, piped, opened
             end_word()
+            works, or_leave = False, bool(OR_LEAVE.match(src, pos))
             if (words or files) and not data:
-                pipeline.append(_Command(words, files, stdin, self.out[start:], self.cwd, self.sure, self.venv))
+                pipeline.append(_Command(words, files, stdin, self.out[start:], self))
                 self.out.append(pipeline[-1])
-                self._track(words, separator, bool(OR_LEAVE.match(src, pos)))
-            words, files, stdin = [], [], []
-            if separator not in ('|', '|&'):
+                state = self._state()
+                works = self._track(words, separator, or_leave)
+                if piped and len(self.blocks) <= opened or separator in ('|', '|&'):
+                    self._restore(state)
+            if (words or files or compound) and not data and separator not in ('|', '|&'):
+                self.reached = None if separator == '||' else separator != '&&' or bool(self.reached and works)
+                if separator == '&':
+                    self._restore(self.before)
+                elif separator != '&&' and self.sure == 1:
+                    self.sure = 2 if or_leave else 0
+                if separator not in ('&&', '||'):
+                    self.before = self._state()
+            words, files, stdin, compound, piped, opened = [], [], [], False, separator in ('|', '|&'), len(self.blocks)
+            if not piped:
                 start = len(self.out)
                 pipeline.clear()
 
         while pos < n:
             c = src[pos]
             testing = '[[' in words[:3] and ']]' not in words  # inside [[ ]], < > ( ) && || only compare
-            if c == close:
+            pattern = c == ')' and not data and self.blocks and self.blocks[-1][0] == 'case' and 'esac' not in (word, *words[:1])
+            if c == close and not pattern:
                 end_command(close)
                 return pos + 1
             if c == '\\':
@@ -216,17 +301,20 @@ class _Shell:
                 m = REDIRECT.match(src, pos)
                 redirect, pos = m.group(), m.end()
             elif c == '(':
-                if word is None and src.startswith('((', pos):  # arithmetic
-                    pos = self._text(pos + 2, '))')[1]
-                elif word is None and redirect is None and all(w in RESERVED or w == 'time' for w in words):
-                    pos = self._scoped(pos + 1, ')')
+                if not data and (word == 'for' or word in RESERVED or words[-1:] == ['function']):
+                    end_word()      # if(...), for((...)) and function f(...) need no space
+                if word is None and ARITHMETIC.match(src, pos):
+                    pos, compound = self._expand(pos)[1], True
+                elif word is None and redirect is None and all(w in RESERVED for w in words):
+                    pos, compound = self._scoped(pos + 1, ')'), True
                 elif re.compile(r'\(\s*\)').match(src, pos):  # f() { ...; }
                     word, words, pos = None, [], src.index(')', pos) + 1
                 else:  # array or extglob: keep its text, so "${cmd[@]}" can be read later
                     end = self._commands(pos + 1, ')', data=True)
                     items = re.sub(r'["\']', '', src[pos + 1:end - 1]).split()
                     word, pos = (word or '') + ITEMS.join(items), end
-            elif c == ')':  # a case pattern, a|b) included
+            elif c == ')':  # the end of a case pattern; the a of a|b) is no command
+                self._branch('else')
                 self.out[start:] = [command for command in self.out[start:] if command not in pipeline]
                 word, words, files, redirect, pos = None, [], [], None, pos + 1
             elif c in ';&|\n':
@@ -248,10 +336,30 @@ class _Shell:
 
     def _scoped(self, pos, close):
         """Commands in a subshell: a cd or an assignment inside does not reach the commands after it."""
-        saved = self.cwd, self.sure, dict(self.variables)
+        saved = self.blocks, self.reached, self.before
+        state = self._state()
+        self.blocks, self.reached = [('(', state, self.before)], True
+        self.sure = self.sure and 2     # it runs only when what comes before it in the chain worked
         pos = self._commands(pos, close)
-        self.cwd, self.sure, self.variables = saved
+        self._restore(state)
+        self.blocks, self.reached, self.before = saved
         return pos
+
+    def _branch(self, word):
+        """A branch, a loop or a function body may not run: after it only the variables count, and a cd in it makes the folder unsure."""
+        first = word if word in BLOCK_START else None
+        if word in BLOCK_END and self.blocks:
+            ended, state, self.before = self.blocks.pop()
+            cwd, variables = self.cwd, self.variables
+            self._restore(state)
+            self.variables = variables
+            if cwd != self.cwd:
+                self.cwd, self.sure = cwd, 0
+            first = ended if word in ('elif', 'else') else None
+        if first:
+            self.blocks.append((first, self._state(), self.before))
+            self.sure, self.reached = self.sure and 2, True
+            self.before = self._state()
 
     def _heredoc(self, pos, delimiter, strip_tabs, quoted, stdin):
         lines = []
@@ -267,14 +375,16 @@ class _Shell:
         return pos
 
     def _part(self, text):
-        part = self._child(text)
+        part = self._child(text, self._state(), self.gone)
         part.out = self.out
         return part
 
-    def _child(self, text):
-        child = _Shell(text, self.readonly, self.project, self.scratch, self.variables, self.cwd, self.sure, self.depth + 1)
-        child.venv, child.errexit, child.adds_worktree = self.venv, self.errexit, child.adds_worktree or self.adds_worktree
-        child.clones = child.clones or self.clones
+    def _child(self, text, state, gone):
+        child = _Shell(text, self.readonly, self.project, self.scratch, self.depth + 1)
+        child._restore(state)
+        child.sure, child.errexit, child.gone, child.links = child.sure and 2, False, gone, self.links
+        for flag in ('adds_worktree', 'clones', 'makes_venv', 'copies'):
+            setattr(child, flag, getattr(child, flag) or getattr(self, flag))
         return child
 
     def _text(self, pos, end):
@@ -310,8 +420,10 @@ class _Shell:
                 raise _Unbalanced
             self._part(re.sub(r'\\([`\\$])', r'\1', m.group(1)))._commands(0)
             return self._output(first), m.end()
-        if src.startswith('$((', pos):
-            return '0', self._text(pos + 3, '))')[1]
+        m = ARITHMETIC.match(src, pos)
+        if m:
+            self._part(m.group().lstrip('$')[2:-2])._text(0, None)
+            return '0', m.end()
         if src.startswith('$(', pos):
             pos = self._scoped(pos + 2, ')')
             return self._output(first), pos
@@ -333,50 +445,105 @@ class _Shell:
             in_default = not where or any(re.match(r'-[a-z]*t$|--tmpdir$', a) for a in args)
             if cmd.words[:1] != ['mktemp'] or not in_default and ('=' in ''.join(args) or not self._in_temp(where[0] + '/x', cmd)):
                 return UNKNOWN
-        return MKTEMP if ran else UNKNOWN
+        return f'{MKTEMP}{len(self.out)}' if ran else UNKNOWN
 
     def _value(self, name, raw):
         if name in self.variables:
             return self.variables[name]
         if name in ('TMPDIR', 'TMP', 'TEMP'):
             return '/tmp'
-        return self.cwd if name == 'PWD' and self.cwd else raw
+        return name == 'PWD' and self._here() or raw
+
+    def _here(self):
+        """The folder a cd in this command moved to, when that is sure."""
+        return self.cwd if self.sure else None
 
     def _track(self, words, separator, or_leave):
-        """Follow assignments and cd, so writes to a temp folder can be told from writes to the project."""
-        if words[:1] and words[0] in ('export', 'local', 'declare', 'readonly', 'typeset'):
-            words = [w for w in words[1:] if not w.startswith('-')]
-        if self.sure == 1 and separator not in ('&&', '|', '|&'):
-            self.sure = 0   # the commands after this one run even when the cd before it failed
+        """Follow assignments and cd, so writes to a temp folder can be told from writes to the project.
+        True when the command surely works, so that one after && is reached."""
+        negated = '!' in words[:3]
         words = [w for w in words if w not in RESERVED]
+        if words[:1] and words[0] in ('export', 'local', 'declare', 'readonly', 'typeset'):
+            if words[0] == 'export' or '-x' in words:
+                self.exported |= {w.split('=')[0] for w in words[1:]}
+            words = [w for w in words[1:] if not w.startswith('-')]
         found = [ASSIGNMENT.match(w) for w in words]
         if words and all(found):
             for name, more, value in (m.groups() for m in found):
-                self.variables[name] = self.variables.get(name, UNKNOWN) + value if more else value
-            return
+                self.variables = {**self.variables, name: self.variables.get(name, UNKNOWN) + value if more else value}
+                self.exported |= {name} if '-a' in self.exported else set()
+            return not negated and not any(UNKNOWN in m.group(3) for m in found)    # a=$(cmd) fails when cmd does
         while words and ASSIGNMENT.match(words[0]):  # IFS= read -r line
             words = words[1:]
         name, args = words[0] if words else '', [w for w in words[1:] if not w.startswith('-')]
+        works = name in ('echo', 'printf', 'set', 'true', ':')
         if name in ('for', 'select') and args:
             items = args[2:]    # safe to stand for each other only when all are temp paths
-            self.variables[args[0]] = items[0] if items and all(self._in_temp(w, self) for w in items) else UNKNOWN
+            self.variables = {**self.variables, args[0]: items[0] if items and all(self._in_temp(w, self) for w in items) else UNKNOWN}
         elif name in ('read', 'unset', 'mapfile', 'readarray'):
-            self.variables.update((a, UNKNOWN) for a in args)
+            self.variables = {**self.variables, **{a: UNKNOWN for a in args}}
         elif name in ('.', 'source') and args and args[0].endswith('/activate'):
-            self.venv = self._in_temp(args[0], self)
+            self.venv = self._own_venv(args[0], self)
+        elif name == 'ln':
+            self._link(words[1:])
+        elif name == 'mkdir':
+            works = any(re.match(r'-\w*p|--parents', w) for w in words)
+            folders = {self._absolute(a, self._here()) for a in args} - {None}
+            made = {(f, len(self.gone)) for f in folders if works or self._is_there(posixpath.dirname(f))}
+            works = works or len(made) == len(args) and not any(self._is_there(f) or os.path.lexists(f) for f in folders)
+            self.made |= made if self.reached else set()
+        elif name in ('rm', 'rmdir', 'mv') or name == 'git' and args[:2] == ['worktree', 'remove']:
+            works = name == 'rm' and any(re.match(r'-\w*f', w) for w in words)
+            into = name == 'mv' and not any(w.startswith(('-t', '--t')) for w in words)     # the last one stays
+            self.gone += tuple({self._absolute(a, self.cwd) for a in (args[:-1] if into else args)} - {None})
         elif name == 'deactivate':
-            self.venv = False
+            self.venv = None
         elif name in ('cd', 'pushd'):
             to = args[0] if args else '~'
+            # it may be skipped, be meant to fail, have too many arguments (/tmp/my folder), or start from a folder that is not sure
+            lost = self.reached is None or negated or len(args) > 1 or self.cwd and not self.sure and not re.match('[/~]|[A-Za-z]:', to)
             # a failed cd stays where it was, which is just as fine when that is a temp folder too
-            stays_in_temp = self.sure == 2 and self.cwd and self._in_temp(self.cwd + '/x', self)
+            stays_in_temp = self.sure > 1 and self.cwd and self._in_temp(self.cwd + '/x', self)
             self.cwd = self._absolute(to, self.cwd)
-            works = stays_in_temp or or_leave or self.errexit and separator != '&&' or self.cwd and (self.cwd.startswith(MKTEMP) or os.path.isdir(self.cwd))
-            self.sure = 2 if works else int(separator == '&&')
+            works = self._is_there(self.cwd)
+            ends_script = or_leave or self.reached and self.errexit and not self.loose and not self.blocks and separator not in ('&&', '||')     # when it fails
+            self.sure = 0 if lost else 2 if stays_in_temp or ends_script or self.reached and works else int(separator == '&&')
         elif name == 'popd':
             self.cwd = None
-        elif name == 'set' and any(re.match(r'-\w*e', w) for w in words):
-            self.errexit = True
+        elif name == 'set':
+            if any(re.match(r'[-+]\w*a', w) for w in words):
+                self.exported = self.exported | {'-a'} if any(re.match(r'-\w*a', w) for w in words) else self.exported - {'-a'}
+            if any(re.match(r'\+\w*e|errexit', w) for w in words):     # the rare -o errexit counts as off too
+                self.errexit, self.loose = False, self.loose or bool(self.blocks)
+            elif self.reached and not self.blocks and any(re.match(r'-\w*e', w) for w in words):
+                self.errexit = True
+        return works and not negated
+
+    def _is_there(self, folder):
+        """True when a cd into folder works: this command makes it or it is on disk, and nothing removes it after that."""
+        since = [n for made, n in self.made if folder and (made + '/').startswith(folder + '/')] + [0] * self._on_disk(folder)
+        return bool(since) and not any((folder + '/').startswith(gone + '/') for gone in self.gone[max(since):])
+
+    @staticmethod
+    def _on_disk(folder):
+        return bool(folder and (re.match(MKTEMP + r'\d+$', folder) or os.path.isdir(folder)))
+
+    def _link(self, args):
+        flags = ''.join(a[1:] for a in args if re.match(r'-[A-Za-z]+$', a))
+        into = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == '-t'), None)
+        targets = [a for a in args if not a.startswith('-') and a != into]
+        if not into and len(targets) > 1:
+            last = targets.pop()
+            where = self._absolute(last, self.cwd)
+            if len(targets) == 1 and (re.search('[nT]', flags) or not (last.endswith('/') or self._on_disk(where))):
+                if where:
+                    self.links[where] = self._absolute(targets[0], posixpath.dirname(where) if 's' in flags else self._here())
+                return
+            into = last
+        folder = self._absolute(into or '.', self.cwd)
+        for target in targets if folder else ():
+            self.links[posixpath.join(folder, posixpath.basename(target.rstrip('/')))] = self._absolute(
+                target, folder if 's' in flags else self._here())
 
     # --- paths ---
 
@@ -393,25 +560,68 @@ class _Shell:
             path = cwd + '/' + path
         return re.sub(r'^/private(?=/(?:tmp|var)(?:/|$))', '', posixpath.normpath(path))    # the same folder on macOS
 
-    def _in_temp(self, path, cmd, destroy=False):
-        """True for a path inside a temp folder that is not the project itself. destroy: be sure about it."""
+    def _in_temp(self, path, cmd, destroy=False, follow=True):
+        """True for a path inside a temp folder that is not the project itself, also after following links.
+        destroy: what is at path goes. It may not hold the project, and a link itself may go, so only its folder is followed."""
         if ITEMS in path:
-            return all(self._in_temp(item, cmd, destroy) for item in path.split(ITEMS))
+            return all(self._in_temp(item, cmd, destroy, follow) for item in path.split(ITEMS))
         relative = not re.match(r'/|[A-Za-z]:/', path)
-        path = self._absolute(path, cmd.cwd)
-        if not path or relative and destroy and not cmd.sure:
+        written, path = path, self._absolute(path, cmd.cwd)
+        if not path or relative and not cmd.sure or not self._under_temp(path, destroy):
             return False
+        if not follow:
+            return True
+        real = self._real(cmd.cwd + '/' + written if relative else written, destroy)
+        return real == path or bool(real) and self._under_temp(real, destroy, self._real)
+
+    def _under_temp(self, path, destroy, view=lambda path: path):
+        """view: how to see the temp folders and the project, as written or with links followed."""
         inside = lambda root: root and path.startswith(root.rstrip('/') + '/')
-        if inside(self.scratch):
+        scratch, project = (view(p) if p else '' for p in (self.scratch, self.project))
+        if inside(scratch):
             return True
         for root in {'/tmp', '/var/tmp', '/dev/shm', '/var/folders',
                      self._absolute(os.environ.get('TMPDIR') or os.environ.get('TEMP') or '')}:
+            root = root and view(root)
             if inside(root):
-                if destroy and (path[len(root) + 1:].startswith('*') or self.project.startswith(path + '/')):
+                if destroy and (path[len(root) + 1:].startswith('*') or (project or '').startswith(path + '/')):
                     return False    # takes other programs' files or the project along
-                project_here = self.project and self.project.startswith(root + '/')
-                return not (project_here and (path + '/').startswith(self.project.rstrip('/') + '/'))
+                project_here = project and project.startswith(root + '/')
+                return not (project_here and (path + '/').startswith(project.rstrip('/') + '/'))
         return False
+
+    def _real(self, path, keep_last=False):
+        """The path with links followed, those this command makes included; None when it depends on something unknown."""
+        last = ''
+        if keep_last and posixpath.basename(path.rstrip('/')) not in ('', '.', '..'):
+            path, last = posixpath.split(path.rstrip('/'))
+        for _ in range(10):
+            plain = self._absolute(path)
+            link = next((link for link in self.links if plain and (plain + '/').startswith(link + '/')), None)
+            if link is None:
+                try:
+                    return self._absolute(posixpath.join(os.path.realpath(path), last))
+                except (OSError, ValueError):
+                    return None
+            if self.links[link] is None:
+                return None
+            path = self.links[link] + plain[len(link):]
+        return None     # links in a circle
+
+    def _own_venv(self, path, cmd):
+        """True when the python, pip or activate at path works on a virtual environment in the temp folder.
+        A copied pip or activate still names the environment it was copied from."""
+        if not self._in_temp(path, cmd, destroy=True):      # follows links to its folder; python itself is one
+            return False
+        if posixpath.basename(path).startswith('python'):
+            return True
+        try:
+            with open(self._real(self._absolute(path, cmd.cwd), keep_last=True), encoding='utf-8', errors='replace') as f:
+                home = re.search(r'''VIRTUAL_ENV=["']?(/[^"'\n]+)|(/[^"'\n]+)/bin/py''', f.read(10000))
+        except (OSError, TypeError):
+            # not there yet: this command makes it, or copies it along with the project
+            return self.makes_venv or not self.copies
+        return not home or self._in_temp((home.group(1) or home.group(2)) + '/x', cmd)
 
     def _may_write(self, path, cmd):
         return bool(SAFE_TARGET.match(path)) or self._in_temp(path, cmd)
@@ -421,29 +631,39 @@ class _Shell:
     def judge(self):
         """The first problem as (kind, label), kind 'remote' or 'readonly', or None."""
         for cmd in self.out:
-            for operator, target in cmd.files:
-                if DEVICE.search(target):
-                    return 'remote', 'hardware device node'
-                if self.readonly and '>' in operator and not self._may_write(target, cmd):
-                    return 'readonly', 'shell output redirection to a file outside the temp folder'
-            problem = self._judge(cmd.words, cmd)
+            problem = self._redirected(cmd) or self._judge(cmd.words, cmd)
+            if problem and problem[0] == 'readonly' and not self.depth and cmd.cwd and not cmd.sure and self._under_temp(cmd.cwd + '/x', False):
+                return 'readonly', problem[1] + ' after a cd that can fail or be skipped (join every step up to this one with &&)'
             if problem:
                 return problem
         return None
 
-    def _script(self, text, cmd):
+    def _redirected(self, cmd):
+        for operator, target in cmd.files:
+            if DEVICE.search(target):
+                return 'remote', 'hardware device node'
+            if self.readonly and '>' in operator and not self._may_write(target, cmd):
+                return 'readonly', 'shell output redirection to a file outside the temp folder'
+        return None
+
+    def _script(self, text, cmd, settings=None):
+        """settings: the A=b in front when text runs in a new shell, which sees only these and the exported variables."""
         if self.depth > 8:
             return None
-        child = self._child(text)
-        child.cwd, child.sure, child.venv = cmd.cwd, cmd.sure, cmd.venv
+        child = self._child(text, cmd.state, cmd.gone)
+        if settings is not None:
+            child.variables = {name: value for name, value in child.variables.items() if name in child.exported}
+            child._track(settings, ';', False)
         return child.read().judge()
 
     def _judge(self, words, cmd, prefix=()):
         words, settings = list(words), list(prefix)
-        while words and (words[0] in RESERVED or words[0] == 'function' or ASSIGNMENT.match(words[0])):
+        while words and (words[0] in RESERVED or ASSIGNMENT.match(words[0])):
             if ASSIGNMENT.match(words[0]):
                 settings.append(words[0])
-            words = words[2 if words[0] == 'function' else 1:]
+            words = words[1:]
+        if words and words[0].startswith('-'):      # time -f %e cmd
+            words.insert(0, 'time')
         if not words or not words[0].strip():
             return None
         if re.search(r'\s', words[0]) and not words[0].startswith('/'):  # CMD="ssh host"; $CMD ls
@@ -454,23 +674,40 @@ class _Shell:
 
         if name in WRAPPERS:
             return self._wrapped(name, args, cmd, settings)
-        if name in RUNNERS and (args[:1] and args[0] in RUNNERS[name] or not RUNNERS[name] or name == 'rtk'):
-            rest = args[1:] if args[:1] and args[0] in RUNNERS[name] else args
-            rest = rest[1:] if name == 'direnv' else rest       # its folder
-            while rest and rest[0].startswith('-'):
-                rest = rest[1:]
-            return self._judge(rest, cmd, settings)
+        if name in RUNNERS:
+            values = RUNNER_VALUES | {'-n'} if name in CONDA else RUNNER_VALUES
+            rest = self._past_options(args, values)
+            rest = rest[1:] if name == 'uv' and rest[:2] == ['tool', 'run'] else rest       # uvx
+            verb = rest[:1] and rest[0] in RUNNERS[name]
+            if verb or not RUNNERS[name] or name == 'rtk':
+                rest = self._past_options(rest[1:], values) if verb else rest
+                return self._judge(rest[1:] if name == 'direnv' else rest, cmd, settings)   # direnv: its folder comes first
         if name in SHELLS:
-            for i, arg in enumerate(args):
-                if re.match(r'-[a-z]*c[a-z]*$', arg):
-                    rest = [a for a in args[i + 1:] if not a.startswith('-')]
-                    return self._script(rest[0], cmd) if rest else None
-                if not arg.startswith('-'):
-                    return self._remote(name, args, cmd, settings)  # a script file: not read
-            fed = cmd.stdin + [t for c in cmd.feeds for t in [' '.join(c.words[1:])] + c.stdin]
-            return next(filter(None, (self._script(text, cmd) for text in fed)), None)
+            flags, i = '', 0
+            while args[i:] and re.match(r'-|\+\w', args[i]):
+                word, i = args[i], i + 1
+                if word.startswith('--'):
+                    i += word in ('--rcfile', '--init-file')
+                else:
+                    flags += word if word[0] == '-' else ''
+                    i += len(re.findall('[oO]', word))      # -o pipefail
+            script = args[i:]
+            if 'c' in flags:
+                return self._script(script[0], cmd, settings) if script else None
+            if script and 's' not in flags and script[0] not in ('/dev/stdin', '/dev/fd/0'):
+                return self._remote(name, args, cmd, settings)  # a script file: not read
+            fed = cmd.stdin + [t for c in cmd.feeds for t in [' '.join(c.words[1:])] + c.words[1:] + c.stdin]    # echo -e "..." | sh
+            return next(filter(None, (self._script(text, cmd, settings) for text in fed)), None)
         if name == 'eval':
             return self._script(' '.join(args), cmd)
+        if name == 'trap':      # it runs at the end, with the variables set by then
+            cmd.state = (*cmd.state[:2], {**cmd.state[2], **self.variables}, *cmd.state[3:])
+            return self._script(next((a for a in args if not a.startswith('-')), ''), cmd)
+        if name in LAUNCHERS or name == 'find':
+            key = tuple(words), any(map(DEVICE.search, settings))
+            if key in cmd.judged:
+                return None
+            cmd.judged.add(key)
         if name in LAUNCHERS:
             for i, arg in enumerate(args[:20]):     # shortcut: a command further back is missed; raise it if one shows up
                 problem = self._script(arg, cmd) if re.search(r'\s', arg) else self._judge(args[i:i + 50], cmd)
@@ -479,7 +716,9 @@ class _Shell:
             return self._remote(name, args, cmd, settings)
         if re.match(r'python[\d.]*$|py$', name):
             module = self._module(args)
-            if module[:1] in (['pip'], ['uv']):
+            if module and module[0].startswith('can.'):     # python-can: can.player, can.logger, ...
+                return self._judge(['canplayer'] + module[1:], cmd, settings)
+            if module and (module[0] in ('pip', 'uv', 'platformio', 'west') or module[0] in FLASHERS):
                 name, args = module[0], module[1:]
                 words = [words[0]] + args
         if name == 'find':
@@ -487,6 +726,14 @@ class _Shell:
             if problem:
                 return problem
         return self._remote(name, args, cmd, settings) or (self.readonly and self._readonly(name, words, args, cmd)) or None
+
+    @staticmethod
+    def _past_options(args, values):
+        """args without the options in front; values: the options that take the next word."""
+        i = 0
+        while args[i:] and args[i].startswith('-'):
+            i += 2 if args[i] in values else 1
+        return args[i:]
 
     @staticmethod
     def _module(args):
@@ -546,14 +793,14 @@ class _Shell:
         return None
 
     @staticmethod
-    def _files(args):
+    def _files(args, values=PATTERN_VALUES):
         """The file operands of grep, sed, awk and the like: what is left after the pattern or script."""
         files, given, skip = [], False, False
         for arg in args:
             m = re.match(r'-[A-Za-z0-9]*?e(.*)$|--(?:regexp|expression|file)(=?)', arg, re.S)
             if skip:
                 skip = False
-            elif arg in ('-f', '-A', '-B', '-C', '-m', '-g', '-t', '-T'):
+            elif arg in values:
                 given, skip = given or arg == '-f', True
             elif m:
                 given, skip = True, not (m.group(1) or m.group(2))
@@ -562,21 +809,47 @@ class _Shell:
         return files if given else files[1:]
 
     def _remote(self, name, args, cmd, settings):
-        if name in REMOTE and args[:1] not in (['-V'], ['-G'], ['-Q']):
+        if name in REMOTE and not REMOTE_READING & set(args[:1]):
             return 'remote', 'remote shell/transfer (ssh/scp/sftp)'
         operands = [a for a in args if not a.startswith('-')]
         if name == 'rsync' and any(re.match(r'[^/]*:', a) for a in operands):
             return 'remote', 'remote rsync'
-        if name in BUS_TOOLS:
+        virtual = name != 'slcand' and any(re.match(r'vcan\d+(?:[,=]|$)|virtual$', o) for o in operands) and not any(map(CAN_INTERFACE.match, operands))
+        if name in BUS_TOOLS and not virtual and args[:1] not in (['-h'], ['--help']):
             return 'remote', 'CAN/GPIO/I2C bus utility'
+        robot = self._robot(name, args, operands)
+        if robot:
+            return 'remote', f'robot or firmware command ({robot})'
         if (name == 'ip' and 'set' in operands or name == 'ifconfig' and len(operands) > 1) and any(map(CAN_INTERFACE.match, operands)):
             return 'remote', 'CAN interface setup'
         if name in MENTIONS:
             return None
         if name in PATTERN_FIRST:
-            args = self._files(args)
+            args = self._files(args, RG_VALUES if name == 'rg' else PATTERN_VALUES)
         opened = args + settings + ([] if name in ('cat', 'tee') else cmd.stdin)
         return ('remote', 'hardware device node') if any(DEVICE.search(a) for a in opened) else None
+
+    @staticmethod
+    def _robot(name, args, operands):
+        """The command when it drives a robot or writes to a board, else None."""
+        if any(re.match(r'(?:-h|--help|--version|--dry-run|--list-\S+)$', a) for a in args) or args in (['-v'], ['-V']) \
+                or name in ('make', 'ninja') and '-n' in args:
+            return None
+        name = {'platformio': 'pio'}.get(name, name)
+        tool = re.sub(r'\.py$', '', name)
+        if tool in FLASHERS:
+            verb = operands if tool == 'esptool' else [o for o in operands if o != 'device'][:1]     # esptool: values of its options come first
+            return None if FLASHER_OFFLINE & set(verb) else tool
+        for said in (' '.join(operands[:n]) for n in (1, 2)):
+            if said in ROBOT_COMMANDS.get(name, ()):
+                return f'{name} {said}'
+        line = ' '.join(re.sub(r'\s', '_', a) for a in args)     # text in quotes stays one word
+        if name == 'pio' and operands[:1] == ['test'] and not {'--without-uploading', '--without-testing'} <= set(args):
+            boards = re.findall(r'(?<!\S)(?:-e ?|--environment[= ])(\S+)', line)
+            if not boards or not all(re.search('(?<![A-Za-z])native', board) for board in boards):
+                return 'pio test, which uploads to a board unless every -e is a native one'
+        m = name in UPLOADS and re.search(rf'(?<!\S)(?:{UPLOADS[name]})(?!\S)', line)
+        return f'{name} {m.group()}' if m else None
 
     def _readonly(self, name, words, args, cmd):
         """Label what a review must not do: change the project, git, packages or services. Temp copies are fine."""
@@ -585,22 +858,25 @@ class _Shell:
             SAFE_TARGET.match(p) or self._in_temp(p, cmd, destroy) for p in paths)
         into_temp = lambda paths: temp([p + '/x' for p in paths]) or temp(paths)
         in_temp_copy = self._in_temp('x', cmd, destroy=True)
+        name = re.sub(r'^pip[\d.]+$', 'pip', name)
 
         if name == 'sed' and any(re.match(r'-[nErsuz]*i|--in-place', a) for a in args) \
                 or name in ('perl', 'ruby') and any(re.match(r'-[\dalnpstwW]*i', a) for a in args):
             return None if temp(self._files(args)) else ('readonly', f'in-place file edit ({name} -i)')
         if name in DELETERS or name in WRITERS:
-            paths = operands[1:] if name in ('chmod', 'chown', 'chgrp') else operands
+            mode_is_option = name == 'chmod' and any(re.match(r'-[rwxXst]+$', a) for a in args)     # chmod -x f
+            paths = operands[1:] if name in ('chmod', 'chown', 'chgrp') and not mode_is_option else operands
             if name == 'truncate':
                 paths = [p for p in paths if not re.match(r'[-+<>/%]?\d+\w*$', p)]
             if name == 'mv' and len(paths) > 1 and into_temp(paths[-1:]):
                 paths = paths[:-1]
-            ok = temp(paths, destroy=name in DELETERS) or not paths
+            ok = temp(paths, destroy=name in DELETERS) and (name not in ('chmod', 'chown', 'chgrp') or temp(paths)) or not paths
             return None if ok else ('readonly', f'file-mutating command ({name})')
         if name in COPIERS:
             into = [args[i + 1] for i, a in enumerate(args[:-1]) if a == '-t'] \
                 or [a.split('=', 1)[1] for a in args if a.startswith('--target-directory=')] or operands[-1:]
-            ok = not operands or into_temp(into) or name == 'rsync' and any(re.match(r'-\w*n|--dry-run', a) for a in args)
+            makes_link = name == 'ln' and all(self._absolute(p, cmd.cwd) in self.links for p in into)  # not written through
+            ok = not operands or into_temp(into) or makes_link and temp(into, destroy=True) or name == 'rsync' and any(re.match(r'-\w*n|--dry-run', a) for a in args)
             return None if ok else ('readonly', f'file-mutating command ({name})')
         if name == 'dd':
             into = [a[3:] for a in args if a.startswith('of=')]
@@ -670,6 +946,9 @@ class _Shell:
         operands = [a for a in args if not a.startswith('-')]
         first = operands[0] if operands else None
         has = lambda *options: any(a in options for a in args)
+        for new in operands[-1:] if sub == 'init' else ():
+            if re.match(r'/|[A-Za-z]:/', new):      # git init /tmp/x
+                folder, in_temp_copy = self._absolute(new), self._in_temp(new + '/x', cmd, destroy=True)
         if in_temp_copy and sub != 'push' and not has('--global', '--system'):
             stays_local = sub in GIT_WORKTREE_LOCAL and not has('-b', '-B', '-c', '-C', '--orphan') or sub == 'reset' and first in (None, 'HEAD')
             state = self._repository(folder)
@@ -682,6 +961,8 @@ class _Shell:
             changes = not has('-h', '--help') and not (dry and sub in ('add', 'clean', 'mv', 'push', 'rm', 'prune'))
         elif sub in GIT_READING:
             changes = first not in GIT_READING[sub]
+        elif sub == 'format-patch':
+            changes = not has('--stdout') and not any(self._in_temp(re.sub('^(?:-o|--output-directory=)', '', a) + '/x', cmd) for a in args)
         elif sub == 'reflog':
             changes = first in ('expire', 'delete', 'drop')
         elif sub == 'fetch':    # origin pull/3/head:pr-3 makes a branch
@@ -730,14 +1011,19 @@ class _Shell:
             elif before not in PACKAGE_VALUE_OPTIONS and not arg.startswith(('-', '+')):
                 verbs.append(arg)
         everywhere = '-g' in args or '--global' in args or name in ('cargo', 'go') and verbs[:1] == ['install']
+        uses_venv = name == 'pip' or name == 'uv' and verbs[:1] == ['pip']      # uv add changes the project instead
         if name == 'uv' and verbs[:1] in (['pip'], ['tool']):
             everywhere = verbs.pop(0) == 'tool'
-        if not (verbs[:1] and verbs[0] in PACKAGE_VERBS | PUBLISH_VERBS or name == 'yarn' and not args) or '--dry-run' in args:
+        elif name == 'uv':      # uv add -p only picks the interpreter
+            folders = [f for f in folders if not posixpath.basename(f).startswith('python')]
+        installs = {verbs[0], ' '.join(verbs[:2])} & (PACKAGE_VERBS | PUBLISH_VERBS) if verbs else \
+            name == 'yarn' and not {'-v', '--version', '-h', '--help'} & set(args)
+        if not installs or '--dry-run' in args:
             return None
         # in the temp folder: a virtual environment, the target folder, or a copy of the project
-        in_temp = '/' in path and self._in_temp(path, cmd) or cmd.venv and name in ('pip', 'pip3', 'uv') \
-            or bool(folders) and all(self._in_temp(f + '/x', cmd) for f in folders) \
-            or name in PROJECT_LOCAL and in_temp_copy and not folders
+        in_temp = '/' in path and self._own_venv(path, cmd) or cmd.venv and uses_venv \
+            or bool(folders) and all(self._in_temp(f + '/x', cmd, follow=not os.path.isfile(f)) for f in folders) \
+            or name in PROJECT_LOCAL and in_temp_copy and not folders and not (uses_venv and cmd.venv is False)
         if in_temp and not everywhere and not PUBLISH_VERBS & set(verbs[:1]):
             return None
         return 'readonly', f'package install/remove/publish ({" ".join([name] + verbs[:1])})'
@@ -767,6 +1053,11 @@ def evaluate(payload):
     if tool == 'Agent':
         agent = _own_agent(inp.get('subagent_type'))
         if not agent:
+            if payload.get('agent_id') and _own_agent(payload.get('agent_type')):   # architect may delegate, within sight of the guard
+                return 'deny', (
+                    'model-routing: an agent of this plugin starts only agents of this plugin (model-routing:implementer, model-routing:scout, ...), '
+                    'because the guard does not watch others.'
+                )
             return None, None
         prompt = inp.get('prompt') or ''
         if isinstance(prompt, str):
@@ -801,7 +1092,10 @@ def evaluate(payload):
     if tool == 'PowerShell':  # \ is a path separator there and ` the escape character
         cmd = re.sub(r'(?i)\$env:(temp|tmp)\b', '/tmp', cmd.replace('`', '').replace('\\', '/'))
     path = lambda key: _Shell._absolute(payload.get(key) if isinstance(payload.get(key), str) else '') or ''
-    problem = _Shell(cmd, agent in READONLY_BASH_AGENTS, path('cwd'), path('scratchpad_dir')).read().judge()
+    try:
+        problem = _Shell(cmd, agent in READONLY_BASH_AGENTS, path('cwd'), path('scratchpad_dir')).read().judge()
+    except RecursionError:
+        problem = 'remote', 'a command nested this deeply'
     if not problem:
         return None, None
     kind, label = problem
@@ -815,6 +1109,8 @@ def evaluate(payload):
         'Inspect with read-only commands, or work on a copy: D=$(mktemp -d) && cp -r . "$D" && cd "$D" && ... '
         'Writes under the temp folder are allowed.'
         + (' If the project is a git worktree, use git clone -q . "$D" instead of cp.' if 'git-mutating' in label else '')
+        + (' A copied virtual environment still installs into the original: make a new one in the copy.'
+           if 'package' in label and re.search(r'/activate\b|/bin/pip', cmd) else '')
     )
 
 

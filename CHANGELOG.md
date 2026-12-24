@@ -2,6 +2,27 @@
 
 Both plugins share one version number.
 
+## 0.6.3
+
+### Fixed
+
+- Guard: ROS commands that move a robot (`ros2 topic pub`, `ros2 service call`, `rostopic pub`, ...), tools that write firmware
+  (`openocd`, `esptool`, `probe-rs`, `pio run -t upload`, `make flash`, ...) and `ansible` are now blocked in every agent of this
+  plugin. A simulation looks the same to the guard, so publish to one from the main session.
+- Guard: options, `trap`, `{ ...; }` and an `if(` without a space no longer hide a command, as in
+  `bash -euo pipefail -c "..."`, `uv run --with x ...`, `conda run -n ros ...`, `trap "..." EXIT`, `{ echo "..." | sh; }` or
+  `if(ssh host ...); then`.
+- Guard: an agent of this plugin can no longer start an agent the guard does not watch.
+- Guard: in `reviewer`, `reviewer-lite` and `researcher`, a link in the temp folder that leads to the project no longer lets a
+  command change the project through it.
+- Guard: in the same agents, a write after `cd /tmp/...` passes only when that `cd` surely happened. `git clone -q . /tmp/x && cd /tmp/x`
+  fails when it runs a second time, and a `git reset --hard` on the next line then hit the project. Join such steps with `&&`, or
+  use `D=$(mktemp -d)`.
+- Guard: in the same agents, `pip install` in a copied virtual environment is blocked, because it installs into the original.
+- Guard: `git init /tmp/x`, work in a folder that `mkdir` made one line earlier, a virtual CAN interface (`cansend vcan0 ...`) and a
+  search for a device path behind other options (`rg --type py /dev/ttyUSB0`) are no longer blocked.
+- Guard: deeply nested `tmux` or `find -exec` commands no longer take seconds to check.
+
 ## 0.6.2
 
 ### Added
