@@ -43,7 +43,7 @@
         "reviewer",
         "vision"
       ],
-      "note": "visual output (UI, 3D, CAD) is Hard at minimum; any change to what reaches a physical device (incl. a UI control that sends commands or limits) is at least Hard even with the Hardware profile off; only UI styling stays plain Hard; implementation escalation: effort high, then xhigh, then critical (fable/high) after Opus xhigh failed twice; review escalation: effort high, then xhigh, then reviewer with model fable, effort high, then stop"
+      "note": "visual output (UI, 3D, CAD) is Hard at minimum; any change to what reaches a physical device (incl. a UI control that sends commands or limits) is at least Hard even with the Hardware profile off; only UI styling stays plain Hard; implementation escalation: effort high, then xhigh, then stop and report; review escalation: effort high, then xhigh, then reviewer with model fable, effort high, then stop"
     },
     "architecture": {
       "floor": "intelligence >= 60",
@@ -52,7 +52,7 @@
         "architect",
         "researcher"
       ],
-      "note": "implementation: architect, then effort xhigh, then critical (fable/high) after xhigh failed twice, then stop and report; read-only planning and deep research go to researcher (opus/high); Architecture reviews go to reviewer with effort high, then xhigh, then model fable with effort high, then stop"
+      "note": "implementation: architect, then effort xhigh, then stop and report; read-only planning and deep research go to researcher (opus/high); Architecture reviews go to reviewer with effort high, then xhigh, then model fable with effort high, then stop"
     },
     "critical": {
       "floor": "terminal_bench >= 0.67",
@@ -61,7 +61,7 @@
         "implementer-hard",
         "reviewer"
       ],
-      "note": "Hardware profile (opt-in) uses this tier; implementation: pass effort high, then xhigh, then critical (fable/high) only after Opus xhigh failed twice; review: starts one step above the pick, at effort xhigh, because it is the last check before production or a device test, then reviewer with model fable, effort high; then stop and report"
+      "note": "Hardware profile (opt-in) uses this tier; implementation: pass effort high, then xhigh, then stop and report; review: starts one step above the pick, at effort xhigh, because it is the last check before production or a device test, then reviewer with model fable, effort high; then stop and report"
     }
   },
   "other_agents": {
@@ -69,14 +69,13 @@
     "classifier": "claude-haiku-5-5-medium (high-volume classification/tagging; Claude-only)",
     "reader": "claude-sonnet-5-6-low (text-only fact extraction/summary)",
     "extractor": "claude-sonnet-5-6-medium (account-tool loops and web investigation)",
-    "writer": "claude-sonnet-5-6-high (documents, slides, spreadsheets, reports; Claude-only)",
-    "critical": "claude-fable-5-2-high (implementation escalation only, after Opus xhigh failed twice on implementer-hard or architect)"
+    "writer": "claude-sonnet-5-6-high (documents, slides, spreadsheets, reports; Claude-only)"
   },
   "rules": [
     "Each coding tier is the cheapest non-max variant at or above its floor (cost per task, ties: faster); recompute with scripts/refresh.py --pick.",
     "Hardest signal wins: Easy (main) < Standard < Hard < Architecture < Critical.",
     "Lookup, read and classify agents get only work where a mistake is cheap to spot; never code edits, judgment calls, visual output or account-tool loops on them.",
-    "Reviews never escalate to a write-capable agent (architect, critical); they stay on reviewer through model and effort overrides.",
+    "Reviews never escalate to a write-capable agent (architect); they stay on reviewer through model and effort overrides.",
     "Batch re-runs (low tier first, failures one tier up) never apply to Critical, Hardware or device-floor work.",
     "Agents never send commands to a real device, robot or device bus, and never log into or run commands on another machine (ssh, remote shell, a device's web or API endpoint), even if the brief asks; a task that needs that stops and reports. In agents that can edit or run commands this wins over any other permission; they run offline tests or simulation only, and deploys are run by the user or main."
   ],

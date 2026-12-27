@@ -22,21 +22,18 @@ Go one step at a time; stop at the first step that works.
 1. **Self-check.** Make sure the worker can run a check that fails on the wrong
    result. Send one fix round to the same agent (SendMessage), with the failing
    output.
-2. **Next step of the task's chain.** "Failed twice" means two fix rounds that
-   still miss the criteria. Escalating model or effort requires a **new `Agent`
+2. **Next step of the task's chain.** Escalating model or effort requires a **new `Agent`
    call** with the higher `effort` / `model` (pass the prior diff and failing
    output); `SendMessage` resumes the same worker and cannot change its model or
    effort.
    Implementations:
    - Standard: `implementer` (sonnet/medium) → the Hard chain.
-   - Hard: `implementer-hard` opus/medium → `effort: high` → `effort: xhigh` →
-     after Opus xhigh failed twice: `critical` (fable/high).
-   - Architecture: `architect` (opus/high) → `effort: xhigh` → after Opus xhigh
-     failed twice: `critical` (fable/high).
+   - Hard: `implementer-hard` opus/medium → `effort: high` → `effort: xhigh`.
+   - Architecture: `architect` (opus/high) → `effort: xhigh`.
    - Critical / Hardware: `implementer-hard` with `effort: high` →
-     `effort: xhigh` → after Opus xhigh failed twice: `critical` (fable/high).
+     `effort: xhigh`.
 
-   Reviews never escalate to a write-capable agent (`architect`, `critical`);
+   Reviews never escalate to a write-capable agent (`architect`);
    every step stays on the read-only `reviewer` through Agent overrides:
    - Standard → Hard: `reviewer-lite` (sonnet/medium) → `reviewer` opus/medium →
      `effort: high` → `effort: xhigh` → `model: "fable"`, `effort: "high"`.

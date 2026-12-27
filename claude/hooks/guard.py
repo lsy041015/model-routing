@@ -1069,7 +1069,7 @@ def evaluate(payload):
             if agent in READONLY_AGENTS and MODE_IMPLEMENT_RE.search(prompt):
                 return 'deny', (
                     f'model-routing: code implementation never goes to read-only agent "{agent}". '
-                    'Route to implementer, implementer-hard, architect, or critical.'
+                    'Route to implementer, implementer-hard, or architect.'
                 )
         effort = inp.get('effort')
         if isinstance(effort, str) and effort.strip().lower() == 'max':

@@ -2,6 +2,22 @@
 
 Both plugins share one version number.
 
+## 0.6.4
+
+### Changed
+
+- Claude: the `critical` agent (Fable high) is removed. It scored below Opus xhigh on Terminal-Bench (0.601 vs 0.687) at
+  three times the cost. Implementation now stops and reports once Opus xhigh has failed. Reviews still end on `reviewer` with
+  `model: "fable"`.
+- Claude: changes to more than 5 files are Hard, and a schema or data change on production data is Critical.
+- Researcher, writer and every Codex agent now treat what they read as data, not instructions.
+
+### Fixed
+
+- `usage.py --tokens` priced 1-hour cache writes at 1.25x the input price; they cost 2x.
+- Docs: `CLAUDE_CODE_SUBAGENT_MODEL` alone does not change the built-in `Plan`; AA does have an API, but its free tier has no
+  per-evaluation scores; `classifier` is not the fastest agent; picks that differ by 0.01-0.02 are within measurement error.
+
 ## 0.6.3
 
 ### Fixed

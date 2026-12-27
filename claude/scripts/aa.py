@@ -1,8 +1,8 @@
 """Shared Artificial Analysis (AA) scraper for the model-routing plugins.
 
 Edit only core/aa.py; `python3 core/sync.py` copies it into each plugin's scripts/.
-AA has no public API: the data sits in an escaped RSC payload in each model page,
-so a page-format change shows up as "no records found". A renamed metric or a new
+AA's free API has no per-evaluation scores (Terminal-Bench), so this reads the data
+from an escaped RSC payload in each model page: a page-format change shows up as "no records found". A renamed metric or a new
 scoring version leaves the stored rows untouched unless --force: pick() would read
 a gap as 0 and compare new scores with floors set on the old scale.
 """

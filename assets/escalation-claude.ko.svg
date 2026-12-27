@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 510" width="880" height="510" role="img" aria-labelledby="a b" font-family="-apple-system,BlinkMacSystemFont,&#x27;Segoe UI&#x27;,&#x27;Noto Sans KR&#x27;,&#x27;Noto Sans CJK KR&#x27;,&#x27;Apple SD Gothic Neo&#x27;,&#x27;Malgun Gothic&#x27;,sans-serif">
 <title id="a">실패하면 한 칸씩: Claude Code</title>
-<desc id="b">implementer Sonnet 5.6 medium &gt; implementer-hard Opus 5.6 medium &gt; implementer-hard / architect Opus 5.6 high &gt; implementer-hard / architect Opus 5.6 xhigh &gt; critical Fable 5.2 high</desc>
+<desc id="b">implementer Sonnet 5.6 medium &gt; implementer-hard Opus 5.6 medium &gt; implementer-hard / architect Opus 5.6 high &gt; implementer-hard / architect Opus 5.6 xhigh</desc>
 <rect x="0.5" y="0.5" width="879" height="509" rx="16" fill="#17110d" stroke="#4a392e"/>
 <text x="28" y="44" font-size="21" fill="#f7efe9" font-weight="700">실패하면 한 칸씩: Claude Code</text>
 <text x="28" y="69" font-size="14" fill="#c2b2a6">▶ 표시에서 시작해요. 실패하면 같은 에이전트가 한 번 고치고, 그래도 안 되면 오른쪽 칸으로 올려요.</text>
@@ -17,13 +17,9 @@
 <path d="M328 129l8 5l-8 5z" fill="#f7efe9"/><text x="342" y="138" font-size="12" fill="#f7efe9">Architecture</text>
 <rect x="460" y="156" width="138" height="118" fill="#241a14"/><path d="M462 156H596" fill="none" stroke="#ff9a5c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M462 156H596" fill="none" stroke="#ff9a5c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="472" y="181" font-size="14" fill="#f7efe9" font-weight="700">Opus xhigh</text><text x="472" y="201" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">implementer-hard</text><text x="472" y="218" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">architect</text>
-<rect x="604" y="140" width="138" height="134" fill="#241a14"/><path d="M606 140H740" fill="none" stroke="#ffd9bf" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M606 140H740" fill="none" stroke="#ffd9bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="616" y="165" font-size="14" fill="#f7efe9" font-weight="700">Fable high</text><text x="616" y="185" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">critical</text>
-<text x="616" y="246" font-size="12" fill="#f2b84b">Opus xhigh가</text>
-<text x="616" y="263" font-size="12" fill="#f2b84b">두 번 실패했을 때만</text>
-<rect x="748" y="204" width="104" height="70" rx="8" fill="#241a14" stroke="#f0716c"/>
-<text x="762" y="233" font-size="13" fill="#f7efe9">멈추고</text>
-<text x="762" y="253" font-size="13" fill="#f7efe9">알려요</text>
+<rect x="604" y="204" width="108" height="70" rx="8" fill="#241a14" stroke="#f0716c"/>
+<text x="618" y="233" font-size="13" fill="#f7efe9">멈추고</text>
+<text x="618" y="253" font-size="13" fill="#f7efe9">알려요</text>
 <text x="28" y="320" font-size="15" fill="#f7efe9" font-weight="700">리뷰 (끝까지 읽기 전용 에이전트)</text>
 <rect x="28" y="416" width="138" height="70" fill="#241a14"/><path d="M30 416H164" fill="none" stroke="#d9682a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".16"/><path d="M30 416H164" fill="none" stroke="#d9682a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="40" y="441" font-size="14" fill="#f7efe9" font-weight="700">Sonnet medium</text><text x="40" y="461" font-size="12" fill="#c2b2a6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,&#x27;DejaVu Sans Mono&#x27;,monospace">reviewer-lite</text>

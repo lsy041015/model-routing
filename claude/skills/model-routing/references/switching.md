@@ -15,7 +15,9 @@
 ## Subagents on smaller models
 
 - Set `model:` in the agent file; `CLAUDE_CODE_SUBAGENT_MODEL` sets the default
-  for agents without one (built-in general-purpose and Plan).
+  for agents without one (built-in general-purpose). It does not change the
+  built-in Plan or Explore, and adding `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`
+  would move every subagent, this plugin's too, onto that one model.
 - The built-in Explore runs on the session's model; override it with a user
   agent named `Explore` (`model: haiku`). See the plugin's `extras/Explore.md`.
 - `haiku` resolves to Haiku 5.5 on the Anthropic API with Claude Code v2.1.293+;

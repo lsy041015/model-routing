@@ -53,7 +53,7 @@ class TestPluginConsistency(unittest.TestCase):
             if fn.endswith('.md')
         )
         agent_files.append(os.path.join(CLAUDE_DIR, 'extras', 'Explore.md'))
-        self.assertEqual(len(agent_files), 14)
+        self.assertEqual(len(agent_files), 13)
 
         for path in agent_files:
             meta, body = _parse_frontmatter(path)
@@ -76,7 +76,7 @@ class TestPluginConsistency(unittest.TestCase):
             skill = f.read()
         expected = {
             'scout', 'classifier', 'reader', 'extractor', 'implementer', 'implementer-hard',
-            'reviewer-lite', 'reviewer', 'researcher', 'writer', 'vision', 'architect', 'critical',
+            'reviewer-lite', 'reviewer', 'researcher', 'writer', 'vision', 'architect',
         }
         actual = {fn[:-3] for fn in os.listdir(os.path.join(CLAUDE_DIR, 'agents')) if fn.endswith('.md')}
         self.assertEqual(actual, expected)
@@ -422,6 +422,20 @@ class TestUsageScript(unittest.TestCase):
         self.assertIn('est. API cost $4.00', buf.getvalue())
         self.assertNotIn('unpriced', buf.getvalue())
         self.assertRegex(buf.getvalue(), r'(?m)^main +1 ')
+
+    def test_tokens_prices_1h_cache_writes_at_2x(self):
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        usage_ = {'cache_creation_input_tokens': 2000000,
+                  'cache_creation': {'ephemeral_5m_input_tokens': 1000000, 'ephemeral_1h_input_tokens': 1000000}}
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, 'p1'))
+            with open(os.path.join(tmp, 'p1', 's1.jsonl'), 'w', encoding='utf-8') as f:
+                f.write(json.dumps({'timestamp': now, 'message': {'id': 'm1', 'model': 'claude-opus-5-6', 'usage': usage_}}) + '\n')
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                usage.tokens(7, tmp)
+        # Opus 5.6 input $4: 1M * $5 (5m) + 1M * $8 (1h)
+        self.assertIn('est. API cost $13.00', buf.getvalue())
 
     def test_invalid_tokens_arg_exits(self):
         with self.assertRaises(SystemExit):

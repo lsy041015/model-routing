@@ -54,8 +54,10 @@ Requirements:
 
 A few things the plugin can't set for you:
 
-- Built-in `general-purpose` and `Plan` inherit your main model. Make them cheaper in `~/.claude/settings.json`:
+- Built-in `general-purpose` inherits your main model. Make it cheaper in `~/.claude/settings.json`:
   `{ "env": { "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet" } }`
+  This variable alone does not change the built-in `Plan`. Adding `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` would, but it also moves
+  every agent of this plugin onto that model, so leave it off.
 - `usage.py` and `refresh.py` come with the plugin, but in a cache folder whose path changes with every version. To run them
   yourself, or to edit `extras/Explore.md`, clone the repo: `git clone https://github.com/lsy041015/model-routing`
 - To run the built-in `Explore` on Haiku, copy [`claude/extras/Explore.md`](claude/extras/Explore.md) from the clone to `~/.claude/agents/Explore.md`.
@@ -170,7 +172,7 @@ Easy-to-miss boundaries:
 
 Prices differ a lot. On the same task, `scout` (Haiku low) costs about a ninth of `implementer-hard` (Opus medium).
 
-<p align="center"><img src="assets/cost-claude.en.svg" alt="Bar chart of cost and time per task for each Claude agent, from 0.18 dollars for scout to 11 dollars for critical" width="880"></p>
+<p align="center"><img src="assets/cost-claude.en.svg" alt="Bar chart of cost and time per task for each Claude agent, from 0.18 dollars for scout to 3.48 dollars for a Critical review" width="880"></p>
 
 Cheapest does not always win, though. Each tier has a quality floor, and the cheapest model above that floor gets the work.
 
@@ -188,7 +190,7 @@ Cheapest does not always win, though. Each tier has a quality floor, and the che
 | Hard | unknown cause, concurrency, cross-module, no tests, performance, visual output, changes to what reaches a device | `implementer-hard`, `reviewer` opus / medium (then high, then xhigh) | `implementer-hard`, `reviewer` sol / medium (then sol / high) |
 | Architecture | architecture decisions, major refactors, schema or data migrations | `architect`, `reviewer` opus / high (then xhigh) | `implementer-high`, `reviewer-high` sol / high |
 | Critical | production paths (deploys, payments), security, data loss, final release review | `implementer-hard` opus / high (then xhigh); reviews: `reviewer` opus / xhigh | `astra-hard`, `reviewer-critical` astra / high |
-| Escalation | implementation only, after the last pick of a chain failed twice on the same task | `critical` fable / high | `architect` astra / xhigh |
+| Escalation | implementation only, after the last pick of a chain failed twice on the same task | none: stops after opus xhigh | `architect` astra / xhigh |
 
 Each plugin routes only to
 its own vendor's models; the session defaults, difficulty scale, delegation checklist and escalation order are shared in
@@ -205,7 +207,10 @@ are 0.40, 0.50, Intelligence Index 50 and 0.62. Ties go to the faster one, and `
 `scripts/refresh.py --pick` recomputes the picks from the stored numbers.
 
 - Every number is from AA. Claude Opus 5.6 xhigh costs 1.6x high per task ($3.48 vs $2.20) for +0.01 Terminal-Bench (0.687 vs 0.677),
-  so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there. Architecture
+  so implementations reach xhigh only after high failed, and only Critical / Hardware reviews, the last check, start there.
+- The Terminal-Bench gaps between Opus efforts (0.01-0.02) are smaller than the measurement error (standard error roughly
+  0.03-0.06, our estimate from 66 tasks × 3 runs). Picks that close are a judgment call, not something the numbers prove.
+- Architecture
   goes to Opus high: the cheapest over the Intelligence Index floor of 60 (61.2 at $2.20; Opus medium has 58.9).
 - On Codex the floors move Standard down to terra high (Terminal-Bench 0.429, $0.31), Hard to sol medium, Architecture to sol high
   (Intelligence Index 51.1, $0.65) and Critical to astra high (Terminal-Bench 0.641, $2.39). A stuck Hard task moves to sol high.
@@ -242,8 +247,8 @@ Small things are not delegated; the main session just does them. Everything else
   Afterwards: read the diff and run the full checks yourself, once. Reviewers run only what reproduces a finding, and a passing check
   is repeated only after another edit; Critical and Hardware work, migrations and hard-to-reproduce bugs get as many checks as they
   need. No check command, no delegation.
-- **Step-by-step escalation** — a failed worker gets one fix round, then one effort level up, then the task moves up one tier, and the
-  most expensive model only comes in after two failures; if that fails too, stop and report. `max` only when the user asks for it by name.
+- **Step-by-step escalation** — a failed worker gets one fix round, then one effort level up, then the task moves up one tier; when the
+  end of the chain fails, stop and report. `max` only when the user asks for it by name.
 - **Visual output** — UI design, 3D modeling and CAD drawings are Hard at minimum, on the Hard-tier model, never the cheap ones. The
   worker renders the result, looks at the image and reports its path; the main session opens the image itself. CAD that goes to
   fabrication moves to the Hardware profile and is checked with a dimension table in numbers. Output people will see gets a critique
@@ -259,10 +264,10 @@ Small things are not delegated; the main session just does them. Everything else
 
 Work does not start on the most expensive model. It moves up one step only after a failure, and at the end of the chain the agent stops and reports.
 
-<p align="center"><img src="assets/escalation-claude.en.svg" alt="Claude escalation stairs. Implementation goes Sonnet medium, Opus medium, high, xhigh, Fable high. Reviews climb the same steps on read-only agents" width="880"></p>
+<p align="center"><img src="assets/escalation-claude.en.svg" alt="Claude escalation stairs. Implementation goes Sonnet medium, Opus medium, high, xhigh. Reviews climb the same steps, then Fable high, on read-only agents" width="880"></p>
 
-Fable, the last step, scores below Opus xhigh and costs more. It stays because a different model may get past what Opus failed
-twice.
+Implementation stops once Opus xhigh has failed. Fable stays only as the last review step: it scores below Opus xhigh and costs
+more, but a different model may find what Opus missed.
 
 <details>
 <summary>Every escalation chain (Claude Code · Codex)</summary>
@@ -270,14 +275,14 @@ twice.
 The escalation chains. Each step comes after one fix round on the same worker; when the end of a chain fails, stop and report to
 the user.
 
-- Claude implementation, Hard: opus medium → high → xhigh → after xhigh failed twice, `critical` fable / high
-- Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high → xhigh → after xhigh failed twice, `critical` fable / high
+- Claude implementation, Hard: opus medium → high → xhigh → stop
+- Claude implementation, Architecture (`architect`) and Critical / Hardware (`implementer-hard`): opus high → xhigh → stop
 - Claude reviews: `reviewer-lite` sonnet / medium → `reviewer` opus / medium → high → xhigh → `reviewer` with `model: "fable"`, `effort: "high"` → stop. Architecture reviews start at `reviewer` high, Critical / Hardware reviews at `reviewer` xhigh
 - Codex implementation: terra high → sol medium → sol high (`implementer-high`, also the Architecture pick) → `astra-hard` astra / high → after two failures, `architect` astra / xhigh
 - Codex implementation, Critical / Hardware: `astra-hard` → after two failures, `architect`
 - Codex reviews: `reviewer-lite` terra / high → `reviewer` sol / medium → `reviewer-high` sol / high (also the Architecture review pick) → `reviewer-critical` astra / high (read-only, also the first pick for Critical / Hardware reviews) → stop
 
-Reviews only ever move up on read-only agents; they never go to the write-capable `architect`, `critical` or `astra-hard`.
+Reviews only ever move up on read-only agents; they never go to the write-capable `architect` or `astra-hard`.
 
 </details>
 
@@ -325,7 +330,7 @@ and frames, and that every failure ends in a stop.
 | Tier | Used for | Claude Code | Codex |
 |---|---|---|---|
 | Hardware | changes that alter what reaches a physical device: command values, stop and safety paths, limits, firmware, control-loop timing, calibration, device buses, CAD dimensions that go to fabrication | `implementer-hard` opus / high, reviewed by a separate `reviewer` at opus / xhigh | `astra-hard` astra / high, reviewed by the read-only `reviewer-critical` at astra / high |
-| Escalation | implementation only, after Opus xhigh / astra high failed twice | `critical` fable / high | `architect` astra / xhigh |
+| Escalation | implementation only, after Opus xhigh / astra high failed twice | none: stops after opus xhigh | `architect` astra / xhigh |
 | Review escalation | after a thin review still falls short following one follow-up | `reviewer` with `model: "fable"`, `effort: "high"` | none: stops at `reviewer-critical` |
 
 Profile on or off, every agent refuses to send commands to a real device, robot
@@ -352,7 +357,6 @@ command) but run by the user or the main session. A real-device test is approved
 | `vision` | opus | medium | browser, computer use, screenshot- or image-heavy loops, checking rendered output |
 | `architect` | opus | high (then xhigh) | Architecture implementation first pick: major refactors, migrations, multi-step architectural changes; read-only planning/research goes to `researcher`, reviews to `reviewer` |
 | `researcher` | opus | high | read-only architecture planning, design trade-offs, deep research and quantitative analysis; no edits or code reviews |
-| `critical` | fable | high | implementation escalation only: after `implementer-hard` or `architect` failed twice at xhigh; no reviews |
 | main session | opus | medium | Easy 1-2 file changes, planning, final verification |
 
 ## Codex CLI
@@ -410,14 +414,14 @@ the `zstd` command installed, and says so when it skips them.
 - `writer`, `vision` and UI / 3D / CAD output have no matching AA benchmark, so they aren't backed by numbers; the render-and-look
   check covers that gap.
 - `--tokens` cost is a list-price estimate, for comparing agents only. Claude cache reads use the per-model rates from
-  `references/costs.md`, but cache writes are a flat 1.25x and Haiku's over-100K rate is ignored; Codex cached input is a flat
+  `references/costs.md`, cache writes are 1.25x input for 5 minutes and 2x for 1 hour, and Haiku's over-100K rate is ignored; Codex cached input is a flat
   0.1x of list price. It is not what a subscription plan bills.
 - `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
   by id are covered only by its instructions.
 - The guard knows the usual commands, not everything that can change a project. Scripts, `python3 -c`, formatters (`black .`,
   `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`, `pkill`, `ros2 run`, `ros2 launch`, `ros2 bag play` and `make upload` get through, and so does a call to a device's web or API endpoint; only
   the agents' instructions cover those. It catches mistakes; it is not a sandbox.
-- AA has no API, only page data. If the page format changes, `refresh.py` stops with "no records found"; offline it says it could not
+- AA's free API has no per-evaluation scores (Terminal-Bench), so the data is read from the web pages. If the page format changes, `refresh.py` stops with "no records found"; offline it says it could not
   read any page. It also stops, says why and
   leaves the file as it is when a stored value would become empty, the scoring version changed or a tier would get another pick. Pass `--force` to accept that
   after checking, and set the floors in `tiers` again if the scoring version changed.
@@ -427,7 +431,7 @@ the `zstd` command installed, and says so when it skips them.
 | Path | What |
 |---|---|
 | `core/` | shared rules, the Hardware profile `profiles/hardware.md`, the AA scraper `aa.py`, `sync.py` that copies them into each plugin |
-| `claude/` | Claude Code plugin: skill, 13 agents, `SessionStart` + `PreToolUse` guard hooks (`hooks/`), `routing/routing.json` |
+| `claude/` | Claude Code plugin: skill, 12 agents, `SessionStart` + `PreToolUse` guard hooks (`hooks/`), `routing/routing.json` |
 | `codex/` | Codex plugin: skill, 12 role files + `install.sh`, `routing/gpt_rows.json` |
 | `assets/` | the README pictures and `build.py`, which draws them from the JSON files in `routing/` |
 
