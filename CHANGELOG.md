@@ -2,6 +2,27 @@
 
 Both plugins share one version number.
 
+## 0.6.5
+
+### Fixed
+
+- Guard: every agent of this plugin is now also stopped from calling another machine on the local network (`curl`, `nc`, `/dev/tcp`,
+  ssh git addresses, `WebFetch`, the browser tools), from running Python or shell code that opens a device or another machine itself,
+  and from `ros2 run`, `ros2 launch` and `ros2 bag play` on a shared ROS network. An isolated simulation goes through. Commands inside
+  `docker exec` / `docker run` are read too.
+- Guard: `candump vcan0,can0`, `ros2 topic pub ... --dry-run` and `esptool write_flash 0x0 settings` no longer slip through;
+  `make upload`, `ethercat`, Modbus tools and python-can's own commands are blocked.
+- Guard: read-only agents can no longer edit with `gawk -i inplace` or clone outside the temp folder.
+- Guard: when a call cannot be read or the guard fails on it, an agent of this plugin is refused; everyone else goes on. Without
+  Python the guard is still off, as before.
+- Guard: the first `Mode:` line of a brief counts, so a brief may quote another one. With `all`, `Explore` and `Plan` count as read-only.
+
+### Changed
+
+- `reviewer` carries the Hardware checklist, and agents run ROS tests with `ROS_LOCALHOST_ONLY=1` and their own `ROS_DOMAIN_ID`.
+- `writer` and `vision` lose the mail, chat and calendar connectors and sharing or deleting in Drive; `vision` also loses the
+  Google document connectors.
+
 ## 0.6.4
 
 ### Changed

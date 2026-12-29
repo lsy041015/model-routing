@@ -308,7 +308,7 @@ Terminal-Bench 0.50, Hard가 0.65, Architecture가 지능 지수 60, Critical이
 
 | 대상 | 막는 것 |
 |---|---|
-| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, `ansible`, CAN·GPIO·I2C 도구, 실제 CAN 인터페이스 설정, 시리얼·SPI·I2C·GPIO·HID 장치 파일, 로봇을 움직이는 ROS 명령(`ros2 topic pub`, `ros2 service call` 등), 펌웨어 굽기(`openocd`, `esptool`, `pio run -t upload`, `make flash` 등). 시뮬레이션에 보내는 ROS 명령도 구분하지 못해서 막아요 |
+| 이 플러그인의 모든 에이전트 | `ssh`, `scp`, `sftp`, 원격 `rsync`, `ansible`, CAN·GPIO·I2C 도구, 실제 CAN 인터페이스 설정, 시리얼·SPI·I2C·GPIO·HID 장치 파일, 로봇을 움직이는 ROS 명령(`ros2 topic pub`, `ros2 service call` 등), 펌웨어 굽기(`openocd`, `esptool`, `pio run -t upload`, `make flash` 등), 내부망의 다른 장비 호출(`curl`, `nc`, `WebFetch`, 브라우저), 장비나 다른 컴퓨터를 직접 여는 Python·셸 스크립트, `ros2 run`·`ros2 launch`. `ROS_LOCALHOST_ONLY=1`과 0이 아닌 `ROS_DOMAIN_ID`를 앞에 붙이고 인자에 `sim`이나 `gazebo` 같은 말이 있는 시뮬레이션은 통과해요. 시뮬레이션에 토픽을 보내는 명령은 여전히 막아요 |
 | `reviewer`, `reviewer-lite`, `researcher` | 파일, git 상태, PR(`gh`), 설치된 패키지, 서비스를 바꾸는 흔한 명령. 읽기, 테스트, 임시 폴더에 만든 복사본 작업은 통과해요. `git push`와 패키지 배포는 복사본에서도 막아요 |
 | 이 플러그인 에이전트 호출 | 수정할 수 있는 에이전트에 리뷰를 맡기거나, 읽기 전용 에이전트에 구현을 맡기는 것. 이 플러그인의 에이전트가 다른 에이전트를 부를 때도 이 플러그인 것만 부를 수 있어요(다른 에이전트는 가드가 보지 않으니까요). `effort: "max"`는 먼저 물어봐요(답할 사람이 없는 `claude -p`에서는 거절돼요) |
 
@@ -433,10 +433,10 @@ python3 -I <plugin>/scripts/refresh.py --pick            # 저장된 숫자로 �
 - `--tokens`의 비용은 정가로 어림한 값이에요. Claude 캐시 읽기는 `references/costs.md`의 모델별 단가를 써요.
   캐시 쓰기는 5분짜리가 입력가의 1.25배, 1시간짜리가 2배예요. Haiku의 100K 초과 단가는 반영하지 않아요. Codex 캐시는 정가의 0.1배로 어림해요.
   구독 요금제의 실제 청구액도 아니라서, 에이전트끼리 비교하는 용도로만 보세요.
-- `extractor`는 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
+- `extractor`, `writer`, `vision`은 커넥터 쓰기 도구를 CLI 이름(`mcp__claude_ai_Gmail__send_message` 등)으로 막아요. 커넥터를 id로
   부르는 앱에서는 지침으로만 막혀요.
-- 가드는 흔한 명령만 알아요. 스크립트, `python3 -c`, 포매터(`black .`, `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`,
-  `pkill`, `ros2 run`·`ros2 launch`·`ros2 bag play`, `make upload`, 장비의 웹·API 호출은 통과하고 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
+- 가드는 흔한 명령만 알아요. 스크립트나 `python3 -c`가 파일을 바꾸는 것, 포매터(`black .`, `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`, `pkill`은 통과해요.
+  장비 쪽은 명령이 실행하는 Python·셸 파일까지 읽지만, 그 파일이 불러오는 모듈, `pytest`가 돌리는 코드, Node, 빌드된 프로그램은 보지 못하고 스크립트의 `--mock`·`--sim` 옵션은 그대로 믿어요. 이런 것은 에이전트 지침으로만 막혀요. 실수를 잡아 주는 장치이지 샌드박스는 아니에요.
 - AA 무료 API에는 개별 평가 점수(Terminal-Bench)가 없어서 웹 페이지에 든 데이터를 읽어요. 페이지 구조가 바뀌면 `refresh.py`가 "no records found"를
   내고 멈춰요. 오프라인이면 페이지를 못 읽었다고 알려 줘요. 저장된 값이 비게 되거나, 채점 버전이나 등급별 선택이 바뀌어도 이유를 보여 주고 파일은 그대로 둬요. 확인한 뒤
   받아들이려면 `--force`를 주고, 채점 버전이 바뀌었다면 `tiers`의 하한도 다시 맞추세요.

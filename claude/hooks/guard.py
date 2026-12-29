@@ -11,6 +11,9 @@
 3. PreToolUse(SHELL_TOOLS), only inside this plugin's subagents:
    - Blocks remote shell/transfer (ssh/scp/sftp/rsync remote) and hardware bus/device nodes,
      and commands that drive a robot (ros2 topic pub) or write firmware (openocd).
+   - Blocks web and socket calls to another machine on the local network, Python and shell files that open a real
+     device themselves (imported modules, tests run by pytest, Node and built programs are not read), and ros2 run/launch unless it is an isolated simulation.
+     WebFetch and the browser tools (URL_TOOLS) get the same network check.
    - In reviewer, reviewer-lite and researcher, also blocks commands that change files outside the
      temp folder, git state, installed packages or services.
 
@@ -19,7 +22,7 @@ unless MODEL_ROUTING_GUARD=all: then 2 and 3 cover every subagent, by the same b
 ~/.claude/agents). MODEL_ROUTING_GUARD=off turns 2 and 3 off. This catches mistakes; it is not a sandbox: a script
 the agent runs can still do anything the user can.
 """
-import getopt, json, os, posixpath, re, sys
+import ast, getopt, ipaddress, json, os, posixpath, re, shlex, sys
 
 SESSION_REMINDER = (
     'model-routing plugin active: before any Agent call, follow the model-routing skill. '
@@ -30,21 +33,23 @@ SESSION_REMINDER = (
 
 PLUGIN = 'model-routing:'
 WRITE_AGENTS = {'implementer', 'implementer-hard', 'architect', 'critical'}
-READONLY_AGENTS = {'scout', 'classifier', 'reader', 'extractor', 'reviewer-lite', 'reviewer', 'researcher'}
+READONLY_AGENTS = {'scout', 'classifier', 'reader', 'extractor', 'reviewer-lite', 'reviewer', 'researcher', 'Explore', 'Plan'}
 READONLY_BASH_AGENTS = {'reviewer', 'reviewer-lite', 'researcher'}
-# Every tool that takes a shell `command`; keep the PreToolUse matcher in hooks.json in step.
+# Every tool that takes a shell `command`; keep the PreToolUse matcher in hooks.json in step with this and URL_TOOLS.
 SHELL_TOOLS = {'Bash', 'PowerShell', 'Monitor', 'mcp__terminal__run_in_terminal'}
+URL_TOOLS = {'WebFetch', 'mcp__Claude_Browser__navigate', 'mcp__Claude_Browser__preview_start', 'mcp__Claude_Browser__browser_batch',
+             'mcp__claude-in-chrome__navigate', 'mcp__claude-in-chrome__browser_batch'}
 
-MODE_REVIEW_RE = re.compile(r'(?im)^[ \t]*mode\s*:\s*review\b')
-MODE_IMPLEMENT_RE = re.compile(r'(?im)^[ \t]*mode\s*:\s*implement\b')
+MODE_RE = re.compile(r'(?im)^[ \t]*mode\s*:\s*(review|implement)\b')      # the first one counts, so a brief can quote another
 CHECK_HINT_RE = re.compile(r'(?i)\b(checks?|tests?|pytest|unittest|vitest|jest|ctest|verify|build|lint|eslint|tsc|mypy|ruff)\b|\brun\s*:\s*\S')
 
 # --- what a command is ---
-REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'ssh-copy-id', 'ansible', 'ansible-playbook',
+REMOTE = {'ssh', 'scp', 'sftp', 'mosh', 'autossh', 'sshpass', 'sshfs', 'ssh-copy-id', 'ansible', 'ansible-playbook',
           'enter-pssession', 'new-pssession', 'invoke-command'}
 REMOTE_READING = {'-V', '-G', '-Q', '--help', '--version', '--syntax-check', '--list-hosts', '--list-tasks'}   # as the first word only
 BUS_TOOLS = {'cansend', 'candump', 'cangen', 'canplayer', 'cansniffer', 'cansequence', 'cangw', 'isotpsend', 'isotprecv', 'slcand',
-             'gpioset', 'gpioget', 'gpiomon', 'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer'}
+             'gpioset', 'gpioget', 'gpiomon', 'i2cset', 'i2cget', 'i2cdump', 'i2cdetect', 'i2ctransfer', 'ethercat', 'mbpoll', 'modpoll',
+             'can_viewer', 'can_logger', 'can_player', 'can_bridge'}
 # Commands that move a robot, by their first one or two operands. A simulation looks the same from here: main runs those.
 ROBOT_COMMANDS = {
     'ros2': {'topic pub', 'service call', 'action send_goal', 'param set', 'param load', 'lifecycle set', 'control switch_controllers',
@@ -57,13 +62,32 @@ ROBOT_COMMANDS = {
 FLASH_TARGET = r'(?:-t ?|--target[= ])flash'
 UPLOADS = {'pio': r'(?:-t ?|--target[= ])(?:upload\w*|program|erase|monitor|bootloader|fuses)', 'arduino-cli': r'-u|--upload', 'west': FLASH_TARGET,
            'idf.py': r'(?:[\w-]+[-_])?flash|monitor|openocd|gdb\w*|erase\S*|efuse[-_](?:burn|write)\S*', 'cmake': FLASH_TARGET,
-           'make': '(?<!-[CfI] )flash', 'ninja': '(?<!-[Cf] )flash'}
+           'make': '(?<!-[CfI] )(?:flash|upload)', 'ninja': '(?<!-[Cf] )flash'}
 FLASHERS = {'esptool', 'espefuse', 'avrdude', 'openocd', 'pyocd', 'st-flash', 'stm32_programmer_cli', 'dfu-util', 'picotool',
             'jlinkexe', 'nrfjprog', 'nrfutil', 'bossac', 'teensy_loader_cli', 'espflash', 'stm32flash', 'probe-rs', 'cargo-flash', 'cargo-embed'}
 FLASHER_OFFLINE = {'version', 'elf2image', 'merge_bin', 'merge-bin', 'image_info', 'image-info', 'save-image', 'partition-table',
                    'pkg', 'settings', 'chip', 'list'}   # these only work on files or list what there is
-CAN_INTERFACE = re.compile(r'(?:sl)?can\d')  # vcan is virtual: simulation only
-DEVICE = re.compile(r'(?<![\w.-])(?:/dev/(?:tty(?!s\d)[A-Za-z.]|spidev|i2c-|gpiochip|hidraw|can\d|serial|cu\.)|/sys/class/(?:gpio|pwm)/)')
+# --- what reaches another machine or a device from inside a program ---
+WEB = {'curl', 'wget', 'http', 'https', 'xh', 'httpie', 'websocat', 'wscat', 'grpcurl', 'aria2c'}
+SOCKETS = {'nc', 'ncat', 'netcat', 'socat', 'telnet', 'mosquitto_pub', 'mosquitto_sub', 'nmap', 'ssh-keyscan', 'adb', 'ftp', 'lftp', 'smbclient', 'redis-cli'}
+CONTAINERS = {'docker', 'podman', 'nerdctl', 'docker-compose', 'kubectl'}
+ROS_START = {'ros2': {'run', 'launch', 'bag play'}, 'rosbag': {'play'}, 'roslaunch': None, 'rosrun': None}     # None: any use
+SIMULATED = re.compile(r'(?i)(?:^|[^a-z])(?:mock|fake|sim|simulat\w*|offline|virtual|vcan\d*|stub|gazebo|gz|ign|mujoco|turtlesim)(?:[^a-z]|$)')
+SIM_NAME = re.compile(r'(?i)(?:use[-_]?)?(?:sim|simulate|simulated|simulation|mock|fake|offline|virtual|vcan\d*)(?:[-_]?(?:arm|robot|hardware|mode|can|bus|only|server))?')
+SIM_CHOICE = re.compile(r'(?i)(?:\w+[-_])?(?:backend|mode|driver|interface|robot|hardware|port|can|channel|bus)')      # --backend mock
+OFF = {'false', '0', 'no', 'off', 'none'}
+WINDOW_ONLY = re.compile(r'(?i)gui|rviz|rqt|headless|sim_time|verbose')     # launch arguments that say nothing about the robot
+ROS_HARMLESS = {'xacro', 'rviz2', 'turtlesim', 'rqt_graph', 'rqt_plot', 'tf2_tools'}   # ros2 run PACKAGE: no robot behind it
+REAL_CAN = re.compile(r'(?<![A-Za-z0-9])(?:sl)?can(?:\d+|[LR]\b)')
+FAKED = re.compile(r'(?i)fake|mock|stub|vcan|virtual|monkeypatch')      # in code written on the command line
+# Calls that open a real device or a shell on another machine, by the module they come from.
+OPENERS = {'can': {'Bus', 'ThreadSafeBus'}, 'serial': {'Serial'}, 'piper_sdk': {'ConnectPort'}, 'pyAgxArm': {'create_arm'}, 'paramiko': {'SSHClient', 'Transport'},
+           'fabric': {'Connection'}, 'bosdyn': {'create_robot'}, 'fairino': {'RPC'}, 'Robot': {'RPC'}}
+WEB_MODULES = {'requests', 'httpx', 'aiohttp', 'urllib', 'http', 'socket', 'websocket', 'websockets', 'xmlrpc', 'pymodbus', 'zmq', 'paho'}
+NETWORK_SCHEMES = {'http', 'https', 'ws', 'wss', 'tcp', 'udp', 'rtsp', 'mqtt', 'ssh', 'ftp', 'sftp', 'grpc', 'telnet'}
+SCRIPT_LIMIT = 200_000      # bytes of a script file that is read
+CAN_INTERFACE = re.compile(r'(?:sl)?can(?:\d|[LR]\b)')  # vcan is virtual: simulation only
+DEVICE = re.compile(r'(?<![\w.-])(?:/dev/(?:tty(?!s\d)[A-Za-z.]|spidev|i2c-|gpiochip|hidraw|can\d|serial|cu\.|EtherCAT|pcan|bus/usb/)|/sys/class/(?:gpio|pwm)/)')
 MENTIONS = {'echo', 'printf', 'git', 'gh', 'glab', 'ls', 'stat', 'test', '[', '[[', 'find'}  # only name a device, never open it
 PATTERN_FIRST = {'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'sed', 'awk', 'gawk', 'mawk', 'jq'}  # first operand is text
 # Options whose value is not that text. --color has one in rg only: grep --color x f
@@ -146,6 +170,95 @@ SEPARATOR = re.compile(r'&&|\|\||\|&|[;&|\n]')
 ARITHMETIC = re.compile(r'\$?\(\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)\)')     # else ((ls); ls) is a subshell in another
 
 
+def _elsewhere(host, bare=False):
+    """True for another machine on the local network. bare: a name without a dot counts too (robot, spot)."""
+    host = host.strip('[]').lower().rstrip('.')
+    if host in ('localhost', 'host.docker.internal') or host.endswith('.localhost'):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        if re.match(r'(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[^/]*[${%]', host):    # 192.168.0.$i
+            return True
+        return host.endswith(('.local', '.lan', '.internal', '.home', '.home.arpa')) or bare and bool(re.fullmatch(r'[a-z][\w-]*', host))
+    if ip.is_loopback or ip.is_unspecified:
+        return False
+    return ip.is_private or ip.is_link_local or ip.version == 4 and ip in ipaddress.ip_network('100.64.0.0/10')    # Tailscale
+
+
+def _lan_url(text, port_only=False, bare=True):
+    """The host in text (a URL, or host[:port][/path]) when it is another machine on the local network, else ''.
+    port_only: robot:8080 without a scheme counts too. bare: a name without a dot does."""
+    m = re.match(r'(?:--?[\w-]+=)?(?:([A-Za-z][\w+.-]*)://)?(?:[^/@\s]*@)?(\[[^\]\s]+\]|[^/:?#\s\'"]+)(:[^/?#\s]*)?(?:[/?#]|$)', text.strip())
+    return m.group(2) if m and _elsewhere(m.group(2), bare=bare and ((m.group(1) or '').lower() in NETWORK_SCHEMES or port_only and bool(re.match(r':\d', m.group(3) or '')))) else ''
+
+
+def _simulated(words):
+    """True when ROS launch or run arguments ask for a simulation and none turns it off or names a real CAN interface."""
+    words = [w for w in words if not (':=' in w and WINDOW_ONLY.search(w.split(':=')[0]))]
+    named = [w for w in words if SIMULATED.search(w.split(':=')[0])]     # log_dir:=/tmp/sim says nothing
+    return bool(named) and not any(w.split('=')[-1].lower() in OFF for w in named) and not any(map(REAL_CAN.search, words))
+
+
+def _asks_simulation(args, settings, text):
+    """True when the arguments of a script turn on a simulation with an option that the script itself names in quotes."""
+    knows = lambda name: bool(re.search('[\'"]' + re.escape(name).replace('\\-', '[-_]') + '[\'"/]', text))
+    for i, word in enumerate(args + [s for s in settings if ASSIGNMENT.match(s)]):
+        option, equals, value = word.partition('=')
+        value = value if equals else args[i + 1] if i + 1 < len(args) else ''
+        if value.lower() in OFF or not knows(option):
+            continue
+        if SIM_NAME.fullmatch(option.lstrip('-')) or SIM_CHOICE.fullmatch(option.lstrip('-')) and SIM_NAME.fullmatch(value):
+            return True
+    return False
+
+
+def _name(call):
+    return call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, 'id', '')
+
+
+def _opens(code):
+    """(what, commands): what Python code opens itself - a device, another machine or ROS ('ros') - and the commands it runs.
+    Text in strings and imported modules do not count."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None, []
+    nodes, modules, commands = list(ast.walk(tree)), set(), []
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            modules |= {alias.name.split('.')[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules.add(node.module.split('.')[0])
+    calls, given = [n for n in nodes if isinstance(n, ast.Call)], {}
+    text = lambda n: n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None
+    for call in calls:
+        name, values = _name(call), [text(v) or '' for v in call.args + [k.value for k in call.keywords]]
+        if (name == 'open' or name.endswith('Client')) and any(map(DEVICE.match, values)):
+            return 'Python code that opens a hardware device node', []
+        if 'can' in modules and name in OPENERS['can'] and any(re.fullmatch(r'vcan\d*|virtual', v) for v in values):
+            continue
+        given[name] = True
+        if modules & {'subprocess', 'os', 'asyncio'} and name in ('run', 'Popen', 'call', 'check_call', 'check_output', 'system', 'popen', 'create_subprocess_exec', 'create_subprocess_shell') and call.args:
+            first = call.args[0]
+            words = first.elts if isinstance(first, (ast.List, ast.Tuple)) else call.args if name == 'create_subprocess_exec' else None
+            if words:
+                commands.append(' '.join(shlex.quote(text(w)) if text(w) is not None else '$X' for w in words))
+            elif text(first):
+                commands.append(text(first))
+    for module in sorted(modules & set(OPENERS)):
+        if given.keys() & OPENERS[module]:
+            return f'Python code that opens a device or remote session ({module})', []
+    if 'socket' in modules and 'bind' in given and any(isinstance(n, ast.Attribute) and n.attr == 'AF_CAN' for n in nodes) \
+            and not any(re.fullmatch(r'vcan\d*', text(n) or '') for n in nodes):
+        return 'Python code that opens a CAN socket', []
+    if modules & WEB_MODULES:
+        for node in nodes:
+            if len(text(node) or '') in range(1, 500) and _lan_url(text(node)):
+                return 'Python code that calls another machine on the network', []
+    return ('ros' if 'rclpy' in modules and 'init' in given else None), commands[:50]
+
+
 class _Unbalanced(ValueError):
     pass
 
@@ -158,6 +271,7 @@ class _Command:
         self.feeds = feeds          # the commands piped into this one
         self.state, self.gone = shell._state(), shell.gone      # what a script in its arguments starts with
         self.cwd, self.sure, self.venv = shell.cwd, shell.sure, shell.venv
+        self.at = shell.at
 
 
 class _Shell:
@@ -170,6 +284,10 @@ class _Shell:
         self.cwd = None     # folder a `cd` in this command moved to; None: still where the session is
         self.sure = 0       # how sure that cd is. 0: it may have failed or been skipped, 1: it worked as long as this && chain
                             # goes on, 2: it surely worked
+        self.at = None      # like cwd, but the best guess for reading a script; never used to allow a write
+        self.home = None    # folder of the script file being read, for $(dirname "$0")
+        self.reading = frozenset()  # script files being read, so one that calls itself is read once
+        self.contained = False      # inside docker exec/run: a short host name is another container
         self.venv = None    # whether the active virtual environment is one in the temp folder; None: none is active
         self.errexit = False        # set -e holds here, outside branches, functions, (...) and chains
         self.loose = False          # a set +e in one of these may switch it off
@@ -382,6 +500,7 @@ class _Shell:
     def _child(self, text, state, gone):
         child = _Shell(text, self.readonly, self.project, self.scratch, self.depth + 1)
         child._restore(state)
+        child.at, child.home, child.contained, child.reading = self.at, self.home, self.contained, self.reading
         child.sure, child.errexit, child.gone, child.links = child.sure and 2, False, gone, self.links
         for flag in ('adds_worktree', 'clones', 'makes_venv', 'copies'):
             setattr(child, flag, getattr(child, flag) or getattr(self, flag))
@@ -500,6 +619,7 @@ class _Shell:
             self.venv = None
         elif name in ('cd', 'pushd'):
             to = args[0] if args else '~'
+            self.at = next(iter(self._places(to, self.at)), self.at)
             # it may be skipped, be meant to fail, have too many arguments (/tmp/my folder), or start from a folder that is not sure
             lost = self.reached is None or negated or len(args) > 1 or self.cwd and not self.sure and not re.match('[/~]|[A-Za-z]:', to)
             # a failed cd stays where it was, which is just as fine when that is a temp folder too
@@ -642,6 +762,9 @@ class _Shell:
         for operator, target in cmd.files:
             if DEVICE.search(target):
                 return 'remote', 'hardware device node'
+            m = re.match(r'/dev/(?:tcp|udp)/([^/]+)/', target)
+            if m and _elsewhere(m.group(1), bare=True):
+                return 'remote', 'network call to another machine'
             if self.readonly and '>' in operator and not self._may_write(target, cmd):
                 return 'readonly', 'shell output redirection to a file outside the temp folder'
         return None
@@ -651,9 +774,11 @@ class _Shell:
         if self.depth > 8:
             return None
         child = self._child(text, cmd.state, cmd.gone)
+        child.at = cmd.at
         if settings is not None:
             child.variables = {name: value for name, value in child.variables.items() if name in child.exported}
             child._track(settings, ';', False)
+            child.exported |= {a.split('=', 1)[0] for a in settings if ASSIGNMENT.match(a)}
         return child.read().judge()
 
     def _judge(self, words, cmd, prefix=()):
@@ -695,7 +820,7 @@ class _Shell:
             if 'c' in flags:
                 return self._script(script[0], cmd, settings) if script else None
             if script and 's' not in flags and script[0] not in ('/dev/stdin', '/dev/fd/0'):
-                return self._remote(name, args, cmd, settings)  # a script file: not read
+                return self._shell_file(script[0], script[1:], cmd, settings) or self._remote(name, args, cmd, settings)
             fed = cmd.stdin + [t for c in cmd.feeds for t in [' '.join(c.words[1:])] + c.words[1:] + c.stdin]    # echo -e "..." | sh
             return next(filter(None, (self._script(text, cmd, settings) for text in fed)), None)
         if name == 'eval':
@@ -703,6 +828,25 @@ class _Shell:
         if name == 'trap':      # it runs at the end, with the variables set by then
             cmd.state = (*cmd.state[:2], {**cmd.state[2], **self.variables}, *cmd.state[3:])
             return self._script(next((a for a in args if not a.startswith('-')), ''), cmd)
+        if name in CONTAINERS:
+            if any(_lan_url(a) for before, a in zip([''] + args, args) if before in ('-H', '--host') or a.startswith('--host=')):
+                return 'remote', 'containers on another machine'
+            start = next((i for i, a in enumerate(args) if a in ('exec', 'run')), len(args))
+            inside = args[start + 1:][:50]      # shortcut: a command further back is missed
+            given = [a for a in (re.sub(r'^(?:--env=|-e(?=\w))', '', a) for a in inside) if ASSIGNMENT.match(a)]
+            key = name, tuple(args)
+            if key in cmd.judged:
+                return None
+            cmd.judged.add(key)
+            before, self.contained, self.readonly = (self.contained, self.readonly), True, False     # what it writes in there does not matter
+            for i, arg in enumerate(inside):
+                problem = None if arg.startswith('-') or ASSIGNMENT.match(arg) else self._judge(args[start + 1 + i:], cmd, settings + given)
+                if problem and problem[0] == 'remote':
+                    self.contained, self.readonly = before
+                    return problem
+            self.contained, self.readonly = before
+        if name in ('.', 'source') and args and not args[0].endswith('/activate'):
+            return self._shell_file(args[0], args[1:], cmd, settings)
         if name in LAUNCHERS or name == 'find':
             key = tuple(words), any(map(DEVICE.search, settings))
             if key in cmd.judged:
@@ -714,7 +858,24 @@ class _Shell:
                 if problem:
                     return problem
             return self._remote(name, args, cmd, settings)
+        if re.search(r'\.(?:ba|z)?sh$', name):
+            problem = self._shell_file(words[0], args, cmd, settings)
+            if problem:
+                return problem
+        if name.endswith('.py') and re.sub(r'\.py$', '', name) not in FLASHERS and name not in UPLOADS:
+            problem = self._python(words, cmd, settings)
+            if problem:
+                return problem
+        elif '/' in words[0] and not re.match(r'/(?:usr|s?bin)/', words[0]) and name not in SHELLS and not re.match(r'python[\d.]*$', name) and '.' not in name.lstrip('./'):
+            first = self._file(words[0], cmd)[:80].split('\n')[0]       # ./tool with a #! line
+            problem = self._python(words, cmd, settings) if re.match('#!.*python', first) else \
+                self._shell_file(words[0], args, cmd, settings) if re.match(r'#!.*\b(?:ba|z)?sh\b', first) else None
+            if problem:
+                return problem
         if re.match(r'python[\d.]*$|py$', name):
+            problem = self._python(args, cmd, settings)
+            if problem:
+                return problem
             module = self._module(args)
             if module and module[0].startswith('can.'):     # python-can: can.player, can.logger, ...
                 return self._judge(['canplayer'] + module[1:], cmd, settings)
@@ -726,6 +887,130 @@ class _Shell:
             if problem:
                 return problem
         return self._remote(name, args, cmd, settings) or (self.readonly and self._readonly(name, words, args, cmd)) or None
+
+    def _places(self, path, at):
+        """Where path may be, best guess first: only to read a script or follow a cd, never to allow a write."""
+        path = re.sub(r'^(?:~|\$HOME|\$\{HOME\})(?=/|$)', lambda m: os.path.expanduser('~'), path)
+        if path.startswith('$'):        # "$DIR/x.py" in a script: mostly its own folder
+            rest = re.sub(r'^\$(?:\([^)]*\)|\{[^}]*\}|\w+)', '', path).lstrip('/')
+            return [posixpath.normpath(posixpath.join(folder, rest)) for folder in (self.home, at, self.project) if folder]
+        return list(dict.fromkeys(filter(None, (self._absolute(path, folder) for folder in (at, self.project, self.home)))))
+
+    def _file(self, path, cmd):
+        """The text of a script: what this command wrote to it, else the file on disk, else ''."""
+        for full in self._places(path, cmd.at):
+            for c in reversed(self.out):
+                written = [to for op, to in c.files if '>' in op] + (c.words[1:] if c.words[:1] == ['tee'] else [])
+                if c.stdin and any(full in self._places(to, c.at) for to in written):
+                    return '\n'.join(c.stdin)
+            try:
+                if os.path.isfile(full) and os.path.getsize(full) <= SCRIPT_LIMIT:
+                    self.found = full
+                    with open(full, encoding='utf-8', errors='replace') as f:
+                        return f.read()
+            except (OSError, ValueError):
+                pass
+        return ''
+
+    def _shell_file(self, path, args, cmd, settings):
+        """A shell script file: only what reaches a device or another machine counts, not what it writes."""
+        if any(re.fullmatch(r'(?:--?[\w-]+=)?(?:sl)?can(?:\d+|[LR])', a) for a in args):
+            return 'remote', 'script on a real CAN interface'
+        self.found = None
+        text = self._file(path, cmd)
+        if self.depth > 3 or not text or self.found and self.found in self.reading:
+            return None
+        child = self._child(text, cmd.state, cmd.gone)
+        child.readonly, child.at, child.home = False, cmd.at, self.found and posixpath.dirname(self.found)
+        child.reading = self.reading | {self.found}
+        given = dict(a.split('=', 1) for a in settings if ASSIGNMENT.match(a))
+        place = {str(i + 1): a for i, a in enumerate(args)}
+        child.variables, child.exported = {**child.variables, **given, **place, '@': ' '.join(args), '*': ' '.join(args)}, child.exported | set(given)
+        return child.read().judge()
+
+    def _python(self, args, cmd, settings):
+        """Python that opens a real device or another machine itself."""
+        real = lambda rest: any(re.fullmatch(r'(?:--?[\w-]+=)?(?:sl)?can(?:\d+|[LR])', a) for a in rest)
+        i, path, codes, rest = 0, '', None, []
+        while i < len(args) and args[i].startswith('-') and args[i] != '-':
+            m = re.match(r'-[A-Za-z]*?([cmWX])(.*)$', args[i], re.S)
+            if m and m.group(1) in 'cm':
+                value, rest = (m.group(2), args[i + 1:]) if m.group(2) else (''.join(args[i + 1:i + 2]), args[i + 2:])
+                if m.group(1) == 'c':
+                    codes, rest = [value], []
+                elif value.split('.')[0] in ('pytest', 'unittest', 'can', 'pip'):       # tests run offline, can.* is judged by its name
+                    return None
+                elif re.match(r'(?:piper_sdk|pyAgxArm)\.', value):
+                    return 'remote', 'a robot SDK program'
+                else:
+                    path = value.replace('.', '/')
+                    codes = [self._file(path + '.py', cmd) or self._file(path + '/__main__.py', cmd)]
+                break
+            i += 2 if m and not m.group(2) else 1
+        if codes is None and args[i:] and args[i] != '-':
+            path, rest = args[i], args[i + 1:]
+            codes = [self._file(path, cmd)]
+        elif codes is None:     # from standard input: a heredoc, < file, echo ... | or cat file |
+            codes = cmd.stdin + [self._file(to, cmd) for op, to in cmd.files if op == '<']
+            for c in cmd.feeds:
+                codes += [' '.join(c.words[1:])] + c.stdin + ([self._file(a, cmd) for a in c.words[1:]] if c.words[:1] == ['cat'] else [])
+        if real(rest):
+            return 'remote', 'script on a real CAN interface'
+        for code in filter(str.strip, codes):
+            if path and {'-h', '--help'} & set(rest) and re.search(r'argparse|click|typer|optparse|--help', code):
+                continue
+            found, commands = _opens(code)
+            if found == 'ros':
+                if not self._ros_isolated(cmd, settings):
+                    return 'remote', 'a ROS node on the shared network (set ROS_LOCALHOST_ONLY=1 and a ROS_DOMAIN_ID other than 0, both in front of this command)'
+                found = None
+            if path and _asks_simulation(rest, settings, code):
+                continue
+            may_fake = not path or re.search(r'(?:^|[/_])tests?(?:[/_.]|$)', path) or SIMULATED.search(posixpath.basename(path)) or self._in_temp(path, cmd)
+            if may_fake and FAKED.search(code):
+                continue
+            if found:
+                return 'remote', found
+            for command in commands:
+                before, self.readonly = self.readonly, False
+                problem = self._script(command, cmd, settings) if self.depth < 3 else None
+                self.readonly = before
+                if problem and problem[0] == 'remote':
+                    return problem
+        return None
+
+    @staticmethod
+    def _ros_asks(name, args):
+        """True when run or launch only prints: launch -s, or a help option that is not one of the node's own."""
+        if name in ('roslaunch', 'ros2') and 'launch' in (name[3:], *args[:1]):
+            return bool({'-h', '--help', '-s', '--show-args', '-p', '--print'} & set(args))
+        if args[:2] == ['bag', 'play']:
+            return bool({'-h', '--help'} & set(args))
+        return bool({'-h', '--help'} & set(args[:2]))
+
+    @staticmethod
+    def _ros_isolated(cmd, settings):
+        values = {k: v for k, v in cmd.state[2].items() if k in cmd.state[3] or '-a' in cmd.state[3]}
+        values.update(s.split('=', 1) for s in settings if '=' in s)
+        local = values.get('ROS_LOCALHOST_ONLY') == '1' or values.get('ROS_AUTOMATIC_DISCOVERY_RANGE', '').upper() in ('LOCALHOST', 'OFF')
+        return local and re.fullmatch(r'0*[1-9]\d*', values.get('ROS_DOMAIN_ID', '')) is not None
+
+    def _network(self, name, args, operands):
+        """The other machine on the local network a command calls, or ''."""
+        if name in WEB:
+            data = {'-u', '--user', '-H', '--header', '-d', '--data', '--data-raw', '-A', '-o', '--output', '-F', '--form', '-b', '--cookie', '--data-binary', '--data-urlencode', '-T', '--resolve'}
+            if name in ('http', 'https', 'xh', 'httpie'):     # http GET host:80 Header:value
+                args = [a for a in operands if not a.isupper()][:1]
+            return next(filter(None, (_lan_url(a, port_only=True, bare=not self.contained) for i, a in enumerate(args) if not i or args[i - 1] not in data)), '')
+        if name in SOCKETS:
+            hosts = re.findall(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])|(?<![\w.])[\w-]+\.(?:local|lan)\b', ' '.join(args)) + re.findall(r'(?i)(?:^|\s)(?:tcp|udp)\d?(?:-connect)?:([\w.-]+):', ' '.join(args))
+            first = next((o for o in operands if not o.isdigit()), '') if name in ('nc', 'ncat', 'netcat', 'telnet') else ''
+            hosts += [args[i + 1] for i, a in enumerate(args[:-1]) if a == '-h'] if name.startswith('mosquitto') else []
+            return next((h for h in hosts + [first] if h and _elsewhere(h, bare=not self.contained)), '')
+        if name == 'git' and {'clone', 'fetch', 'pull', 'push', 'ls-remote', 'remote', 'submodule'} & set(operands[:4]):       # ssh only: reading a repository over http runs nothing there
+            return next((m.group(1) or m.group(2) for a in args for m in [re.match(r'(?:ssh://)(?:[^/@]*@)?([^/:]+)|[\w.-]+@([\w.-]+):', a)]
+                         if m and _elsewhere(m.group(1) or m.group(2), bare=True)), '')
+        return ''
 
     @staticmethod
     def _past_options(args, values):
@@ -814,13 +1099,22 @@ class _Shell:
         operands = [a for a in args if not a.startswith('-')]
         if name == 'rsync' and any(re.match(r'[^/]*:', a) for a in operands):
             return 'remote', 'remote rsync'
-        virtual = name != 'slcand' and any(re.match(r'vcan\d+(?:[,=]|$)|virtual$', o) for o in operands) and not any(map(CAN_INTERFACE.match, operands))
+        virtual = name != 'slcand' and any(re.match(r'vcan\d+(?:[,=]|$)|virtual$', o) for o in operands) and not any(re.search(r'(?:^|,)(?:sl)?can(?:\d|[LR]\b)', o) for o in operands)
         if name in BUS_TOOLS and not virtual and args[:1] not in (['-h'], ['--help']):
             return 'remote', 'CAN/GPIO/I2C bus utility'
+        if self._network(name, args, operands):
+            return 'remote', 'network call to another machine'
+        starts = ROS_START.get(name, ()) if name in ROS_START else ()
+        if (starts is None or any(' '.join(operands[:n]) in starts for n in (1, 2))) and not self._ros_asks(name, args):
+            harmless = name == 'ros2' and operands[:1] == ['run'] and set(operands[1:2]) & ROS_HARMLESS
+            if not (harmless and operands[1] == 'xacro') and not (
+                    (harmless or name == 'ros2' and operands[:1] == ['bag'] or _simulated(operands)) and self._ros_isolated(cmd, settings)):
+                return 'remote', 'ROS nodes, unless it is a simulation by its arguments, with ROS_LOCALHOST_ONLY=1 and a ROS_DOMAIN_ID other than 0 in front of the command'
         robot = self._robot(name, args, operands)
         if robot:
             return 'remote', f'robot or firmware command ({robot})'
-        if (name == 'ip' and 'set' in operands or name == 'ifconfig' and len(operands) > 1) and any(map(CAN_INTERFACE.match, operands)):
+        unknown = name == 'ip' and operands[:2] == ['link', 'set'] and (any(o.startswith('$') for o in operands) and re.search(r'type can\b|(?<![A-Za-z0-9])can(?:\d|[LR]\b)', self.src) or ' type can' in ' '.join(operands) and not any(o.startswith('vcan') for o in operands))
+        if unknown or (name == 'ip' and 'set' in operands or name == 'ifconfig' and len(operands) > 1) and any(map(CAN_INTERFACE.match, operands)):
             return 'remote', 'CAN interface setup'
         if name in MENTIONS:
             return None
@@ -832,13 +1126,15 @@ class _Shell:
     @staticmethod
     def _robot(name, args, operands):
         """The command when it drives a robot or writes to a board, else None."""
-        if any(re.match(r'(?:-h|--help|--version|--dry-run|--list-\S+)$', a) for a in args) or args in (['-v'], ['-V']) \
+        if any(re.match(r'(?:-h|--help|--version|--list-\S+)$', a) for a in args) or name not in ROBOT_COMMANDS and '--dry-run' in args or args in (['-v'], ['-V']) \
                 or name in ('make', 'ninja') and '-n' in args:
             return None
         name = {'platformio': 'pio'}.get(name, name)
         tool = re.sub(r'\.py$', '', name)
         if tool in FLASHERS:
-            verb = operands if tool == 'esptool' else [o for o in operands if o != 'device'][:1]     # esptool: values of its options come first
+            if tool == 'esptool':       # the values of its options come first
+                operands = _Shell._past_options(args, {'-p', '--port', '-b', '--baud', '-c', '--chip', '--before', '--after', '-a', '--connect-attempts'})
+            verb = operands[:1] if tool == 'esptool' else [o for o in operands if o != 'device'][:1]
             return None if FLASHER_OFFLINE & set(verb) else tool
         for said in (' '.join(operands[:n]) for n in (1, 2)):
             if said in ROBOT_COMMANDS.get(name, ()):
@@ -863,6 +1159,9 @@ class _Shell:
         if name == 'sed' and any(re.match(r'-[nErsuz]*i|--in-place', a) for a in args) \
                 or name in ('perl', 'ruby') and any(re.match(r'-[\dalnpstwW]*i', a) for a in args):
             return None if temp(self._files(args)) else ('readonly', f'in-place file edit ({name} -i)')
+        if name in ('awk', 'gawk') and re.search(r'(?:^| )(?:-i ?|--include[= ])inplace(?: |$)', ' '.join(args)):
+            rest = [a for a in args if a not in ('-i', '--include', 'inplace', '-iinplace', '--include=inplace')]
+            return None if temp(self._files(rest)) else ('readonly', 'in-place file edit (gawk -i inplace)')
         if name in DELETERS or name in WRITERS:
             mode_is_option = name == 'chmod' and any(re.match(r'-[rwxXst]+$', a) for a in args)     # chmod -x f
             paths = operands[1:] if name in ('chmod', 'chown', 'chgrp') and not mode_is_option else operands
@@ -961,6 +1260,10 @@ class _Shell:
             changes = not has('-h', '--help') and not (dry and sub in ('add', 'clean', 'mv', 'push', 'rm', 'prune'))
         elif sub in GIT_READING:
             changes = first not in GIT_READING[sub]
+        elif sub == 'clone':
+            values = {'-b', '--branch', '--depth', '-c', '--config', '-o', '--origin', '--reference', '-j', '--jobs', '--filter', '--template', '-u'}
+            named = [a for before, a in zip([''] + args, args) if not a.startswith('-') and before not in values]
+            changes = not has('-h', '--help') and not (self._in_temp(named[1] + '/x', cmd) if named[1:] else in_temp_copy)
         elif sub == 'format-patch':
             changes = not has('--stdout') and not any(self._in_temp(re.sub('^(?:-o|--output-directory=)', '', a) + '/x', cmd) for a in args)
         elif sub == 'reflog':
@@ -996,6 +1299,9 @@ class _Shell:
                 or next((re.sub(r'^(?:-X|--method=)', '', a) for a in args if re.match(r'-X.|--method=', a)), None)
             sends = any(re.match(r'-[fF]|--(?:raw-)?field|--input', a) for a in args)
             changes = any('mutation' in a for a in args) if verb == 'graphql' else method.upper() != 'GET' if method else sends
+        elif (group, verb) == ('repo', 'clone'):
+            into = [a for a in args if not a.startswith('-')][3:4]
+            changes = not (self._in_temp(into[0] + '/x', cmd) if into else in_temp_copy)
         else:
             in_copy = in_temp_copy and verb == 'checkout' and self._repository(cmd.cwd) == 'own'
             changes = verb not in GH_READING and group not in (None, 'help', 'browse', 'version', 'completion') and not in_copy
@@ -1041,6 +1347,13 @@ def _switch():
     return os.environ.get('MODEL_ROUTING_GUARD', '').strip().lower()
 
 
+def _urls(value):
+    """Every `url` in a tool input, also inside the actions of a batch."""
+    if isinstance(value, dict):
+        return [u for k, v in value.items() for u in ([v] if k == 'url' and isinstance(v, str) else _urls(v))]
+    return [u for v in value for u in _urls(v)] if isinstance(value, list) else []
+
+
 def evaluate(payload):
     """Return (decision, text) where decision is 'deny', 'ask', 'context', or None."""
     if not isinstance(payload, dict) or _switch() in ('off', '0', 'false', 'no'):
@@ -1061,12 +1374,14 @@ def evaluate(payload):
             return None, None
         prompt = inp.get('prompt') or ''
         if isinstance(prompt, str):
-            if agent in WRITE_AGENTS | {'writer'} and MODE_REVIEW_RE.search(prompt):
+            m = MODE_RE.search(prompt)
+            mode = m.group(1).lower() if m else ''
+            if agent in WRITE_AGENTS | {'writer'} and mode == 'review':
                 return 'deny', (
                     f'model-routing: reviews never go to write-capable agent "{agent}". '
                     'Use read-only reviewer (or reviewer-lite for Standard; reviewer with effort="high" for Architecture).'
                 )
-            if agent in READONLY_AGENTS and MODE_IMPLEMENT_RE.search(prompt):
+            if agent in READONLY_AGENTS and mode == 'implement':
                 return 'deny', (
                     f'model-routing: code implementation never goes to read-only agent "{agent}". '
                     'Route to implementer, implementer-hard, or architect.'
@@ -1086,7 +1401,16 @@ def evaluate(payload):
 
     # agent_id marks a real subagent; `claude --agent NAME` sets agent_type on the main session too.
     agent = _own_agent(payload.get('agent_type'))
+    if tool in URL_TOOLS and agent and payload.get('agent_id'):
+        if any(_lan_url(u, port_only=True) for u in _urls(inp)):
+            return 'deny', (
+                'model-routing safety guard: subagents may not open a page on another machine of the local network. '
+                'Use localhost for a page served here, or stop and report the address for the user or main session.'
+            )
+        return None, None
     cmd = inp.get('command')
+    if tool in SHELL_TOOLS and agent and payload.get('agent_id') and cmd is not None and not isinstance(cmd, str):
+        return 'deny', 'model-routing guard: the command is not text, so it cannot be checked.'
     if tool not in SHELL_TOOLS or not agent or not payload.get('agent_id') or not isinstance(cmd, str):
         return None, None
     if tool == 'PowerShell':  # \ is a path separator there and ` the escape character
@@ -1119,11 +1443,18 @@ def main(argv=None):
     if '--session-start' in argv:
         fields = {'hookEventName': 'SessionStart', 'additionalContext': SESSION_REMINDER}
     else:
-        try:  # Claude Code sends UTF-8 whatever the locale is
-            payload = json.loads(sys.stdin.buffer.read().decode('utf-8', 'replace') or 'null')
-        except ValueError:
-            return
-        decision, text = evaluate(payload)
+        raw = sys.stdin.buffer.read().decode('utf-8', 'replace')    # Claude Code sends UTF-8 whatever the locale is
+        payload = None
+        try:
+            payload = json.loads(raw or 'null')
+            decision, text = evaluate(payload)
+        except Exception as error:      # what could not be checked must not run in a covered agent; everyone else goes on
+            if isinstance(payload, dict):
+                inside = payload.get('agent_id') and _own_agent(payload.get('agent_type'))
+            else:
+                inside = '"agent_id"' in raw and (_switch() == 'all' or '"' + PLUGIN in raw)
+            decision = 'deny' if inside and _switch() not in ('off', '0', 'false', 'no') else None
+            text = f'model-routing guard: it could not check this call ({type(error).__name__}). Stop and report it.'
         if decision is None:
             return
         fields = {'hookEventName': 'PreToolUse'}

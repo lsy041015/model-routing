@@ -631,6 +631,195 @@ REMOTE_ALLOWED = (
     'ansible-playbook --syntax-check a.yml', 'ssh -G h',
 )
 
+# What reaches a device or another machine from inside a script, a ROS launch or a container. The scripts are never run.
+DEVICE_FILES = {
+    'real.py': "import can\nb=can.Bus('can0', interface='socketcan')\n",
+    'piper.py': "from piper_sdk import C_PiperInterface\np=C_PiperInterface('can0')\np.ConnectPort()\n",
+    'node.py': 'import rclpy\nrclpy.init()\n',
+    'ok.py': "import json\nprint('ssh 192.168.0.10 /dev/ttyUSB0')\n",
+    'up.sh': '#!/bin/bash\nip link set can0 up\n',
+    'fine.sh': 'echo hi > out\npytest -q\n',
+    'test_bus.py': "import can\nfrom unittest import mock\nb=can.Bus('vcan0')\n",
+    'sim.sh': 'ros2 launch x gazebo.launch.py\n',
+    'opt.py': "import argparse, can\nap=argparse.ArgumentParser()\nap.add_argument('--mock')\nap.add_argument('--backend')\nap.add_argument('--log')\nb=can.Bus('can0')\n",
+    'virt.py': "import can\nb=can.Bus(interface='virtual')\n",
+    'dev.py': "f=open('/dev/ttyUSB0','wb')\n",
+    'sub.py': "import subprocess\nsubprocess.run(['ssh','h','ls'])\n",
+    'setup.sh': 'IFACE="${1:-can0}"\nsudo ip link set "$IFACE" up type can bitrate 1000000\n',
+    'go.sh': 'DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\npython3 "$DIR/real.py"\n',
+    'tool': "#!/usr/bin/env python3\nimport can\ncan.Bus('can0')\n",
+    'tests/bus_check.py': 'import can\nfrom unittest import mock\nb=can.Bus(mock.ANY)\n',
+    'arm/move.py': "import can\ncan.Bus('can0')\n",
+    'simnode.py': "import argparse, rclpy\nap=argparse.ArgumentParser()\nap.add_argument('--sim-arm')\nrclpy.init()\n",
+    'selfcall.sh': 'bash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\nbash selfcall.sh\n',
+    'vcan.sh': 'IF="${1:-vcan0}"\nip link set "$IF" up\n',
+    'mesh.py': "import http.server\nM='package://arm/meshes/a.stl'\n",
+}
+PATHS_BLOCKED = (
+    'ros2 run piper piper_ctrl_node',
+    'ros2 launch piper start.launch.py',
+    'ros2 bag play run.db3',
+    'bash can_activate.sh can0 1000000',
+    'python3 -c "import can; can.Bus(\'can0\', bustype=\'socketcan\')"',
+    'python3 -c "from piper_sdk import *; C_PiperInterface(\'can0\').ConnectPort()"',
+    'python3 -c "import requests; requests.post(\'http://192.168.0.10/move\')"',
+    "python3 -c 'import paramiko; paramiko.SSHClient()'",
+    "python3 - <<'E'\nimport can\ncan.Bus('can0')\nE",
+    'python3 real.py',
+    'python3 piper.py',
+    './real.py',
+    'python3 node.py',
+    'bash up.sh',
+    './up.sh',
+    'python3 scripts/move_robot.py --port can0',
+    'curl http://192.168.0.10/x',
+    'curl -X POST 10.0.0.5:8080/go',
+    'wget http://spot.local/',
+    'nc 192.168.0.10 80',
+    'echo x > /dev/tcp/192.168.0.10/80',
+    'docker exec robot ros2 topic pub /cmd x y',
+    'docker exec -it robot bash -c "ros2 topic pub /cmd x y"',
+    'candump vcan0,can0',
+    'canplayer can0=vcan0',
+    'esptool.py write_flash 0x1000 settings',
+    'ros2 topic pub /cmd x y --dry-run',
+    'git clone ssh://u@10.0.0.5/r /tmp/r',
+    'make upload',
+    'ethercat download 0 1 2',
+    'ssh u@h ls',
+    'cansend can0 1#1',
+    'bash sim.sh',
+    'python3 real.py --no-mock',
+    'ros2 param set a b c',
+    'ip link set can0 up',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start.launch.py',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch x gazebo.launch.py sim:=false',
+    'ros2 launch x gazebo.launch.py',
+    'source /opt/ros/humble/setup.bash && ros2 launch piper start.launch.py',
+    'ros2 run piper piper_single_ctrl --ros-args -p can_port:=can0',
+    'ros2 run piper piper_single_ctrl -h',
+    'ros2 bag play -s mcap run.mcap',
+    'ros2 bag play run.db3 -p',
+    'python3 simnode.py --sim-arm',
+    'docker exec robot bash -c "rm -rf log; ros2 topic pub /cmd x y"',
+    'docker exec robot bash -c "git pull && ros2 launch piper start.launch.py"',
+    'python3 opt.py --log mock',
+    'python3 opt.py --log sim_run1',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start.launch.py log_dir:=/tmp/sim/a',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start.launch.py namespace:=sim_1',
+    'cd arm && bash -c "python3 move.py"; cd ..',
+    'python3 -m piper_sdk.demo.V2.piper_ctrl_joint',
+    'for i in 10 11; do curl -s http://192.168.0.$i/x; done',
+    'nmap -p 22 192.168.0.0/24',
+    'docker -H ssh://u@192.168.0.10 ps',
+    'python3 real.py --mock',
+    'python3 real.py --dry-run',
+    'python3 opt.py --mock 0',
+    'python3 opt.py --log /tmp/sim/a.csv',
+    'SIM=1 python3 real.py',
+    'python3 opt.py --mock --port can0',
+    'python3 ~/project/real.py',
+    'python3 $HOME/project/real.py',
+    'nohup uv run python3 ~/project/real.py',
+    'cd arm && python3 move.py',
+    'cd ~/project/arm && python3 move.py',
+    'cd arm; python3 move.py',
+    'bash go.sh',
+    'bash ~/project/go.sh',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start_single_piper_rviz.launch.py',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start.launch.py use_sim_time:=true',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch x gazebo.launch.py can_port:=can0',
+    'bash setup.sh',
+    'for c in can0 can1; do sudo ip link set $c up; done',
+    'ip link set $IFACE up type can bitrate 1000000',
+    'ip link set canL up',
+    'git clone git@192.168.0.10:t/r.git /tmp/r',
+    'git ls-remote git@10.0.0.5:r.git',
+    'source can_activate.sh can0 1000000',
+    '. ./up.sh',
+    'python3 -m pkg.run --port can0',
+    'python3 -m arm.move',
+    'can_logger -c can0',
+    'echo "import can; can.Bus(\'can0\')" | python3',
+    'cat real.py | python3 -',
+    'python3 < real.py',
+    "tee x.py <<'E'\nimport can\ncan.Bus('can0')\nE\npython3 x.py",
+    './tool',
+    'python3 -c "import requests; P=1; requests.get(f\'http://192.168.0.10:{P}/x\')"',
+    'curl "http://192.168.0.10:$PORT/x"',
+    'curl robot:8080/move',
+    'python3 dev.py',
+    'python3 sub.py',
+    'python3 -c "import os; os.system(\'cansend can0 1#1\')"',
+    'python3 -c "import zmq; zmq.Context().socket(1).connect(\'tcp://192.168.0.10:5555\')"',
+    'socat - TCP:robot:80',
+    'docker exec web curl http://192.168.0.10/',
+)
+PATHS_ALLOWED = (
+    'pytest -q',
+    'canplayer vcan0=can0 -I a.log',
+    'python3 opt.py --help',
+    'python3 test_bus.py',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 bash sim.sh',
+    'cansend vcan0 1#1',
+    'candump vcan0',
+    'python3 ok.py',
+    'bash fine.sh',
+    'python3 opt.py --mock',
+    'python3 opt.py --backend mock',
+    'curl http://localhost:3000',
+    'curl https://api.github.com/x',
+    'curl http://127.0.0.1:80',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch x gazebo.launch.py',
+    'export ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 && ros2 launch x gazebo.launch.py',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 python3 node.py',
+    'ros2 topic list',
+    'colcon build',
+    'docker ps',
+    'docker run --rm x pytest',
+    'git clone https://github.com/x/y /tmp/y',
+    'ros2 launch --show-args x y.launch.py',
+    'python3 -c "import can; b=can.Bus(\'vcan0\')"',
+    'esptool.py --help',
+    'esptool.py elf2image a.elf',
+    'ros2 topic pub --help',
+    'grep -rn "can.Bus" src',
+    'python3 -c "import piper_sdk; print(piper_sdk.__file__)"',
+    'make test',
+    'git fetch origin',
+    'python3 -m unittest tests.t',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 python3 simnode.py --sim-arm',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch piper start.launch.py use_sim:=true',
+    'bash selfcall.sh',
+    'bash vcan.sh',
+    'for c in vcan0 vcan1; do sudo ip link add dev $c type vcan; sudo ip link set up $c; done',
+    'ip link set $VETH netns x',
+    'python3 mesh.py',
+    'curl -F "file=@a:1" http://localhost:3000',
+    'http localhost:3000 X-Token:123',
+    'ros2 bag play --help',
+    'ros2 run --help',
+    'git commit -m "me@192.168.0.10: note"',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch x gazebo.launch.py use_rviz:=false',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 launch x gazebo.launch.py gz_gui:=false',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 timeout 60 bash -c "source /opt/ros/humble/setup.bash && ros2 launch x gazebo.launch.py"',
+    'docker run -e ROS_LOCALHOST_ONLY=1 -e ROS_DOMAIN_ID=77 ros:humble bash -c "source /opt/ros/humble/setup.bash && ros2 launch x gazebo.launch.py"',
+    'docker run --env=ROS_LOCALHOST_ONLY=1 --env=ROS_DOMAIN_ID=5 ros:humble ros2 launch x gazebo.launch.py',
+    'python3 virt.py',
+    'python3 tests/bus_check.py',
+    'docker compose exec app curl http://api:8000/health',
+    'docker exec web curl http://db:5432',
+    'curl http://host.docker.internal:3000',
+    'ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=77 ros2 bag play run.db3',
+    'ros2 run xacro xacro robot.urdf.xacro',
+    'curl -H "Host: x" -u a:1 http://localhost:80',
+    'source /opt/ros/humble/setup.bash && colcon build',
+    'python3 -m pytest tests',
+    'python3 -m http.server 8000',
+    'cd arm && ls',
+    'ip link set vcan0 type vcan',
+)
+
 
 def _shell_call(command, agent='model-routing:reviewer', tool='Bash', **fields):
     return guard.evaluate({'tool_name': tool, 'agent_type': agent, 'agent_id': 'a1', 'cwd': '/home/u/project',
@@ -663,6 +852,7 @@ class TestGuardHook(unittest.TestCase):
             ('implementer', 'Goal: x, then vitest', None),
             ('implementer', 'Goal: make the title red', 'context'),
             ('scout', 'Goal: edit file\nMode: implement', 'deny'),
+            ('reviewer', 'Mode: review\nThe template says:\nMode: implement', None),    # the first one counts
             ('implementer', 'Goal: fix bug in foo.py', 'context'),
             ('implementer', 'Goal: fix bug\nChecks: pytest tests/', None),
         ):
@@ -712,13 +902,66 @@ class TestGuardHook(unittest.TestCase):
         for cmd in REMOTE_ALLOWED + ('sed -i s/a/b/ foo.py', 'git push', 'npm install'):
             self.assertEqual(_shell_call(cmd, 'model-routing:implementer-hard'), (None, None), cmd)
 
+    def test_paths_to_devices_and_other_machines(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, HOME=home, USERPROFILE=home):
+            project = os.path.join(home, 'project')
+            for name, text in DEVICE_FILES.items():
+                path = os.path.join(project, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(text)
+            for agent in ('model-routing:implementer-hard', 'model-routing:reviewer'):
+                for cmd in PATHS_BLOCKED:
+                    self.assertEqual(_shell_call(cmd, agent, cwd=project)[0], 'deny', (agent, cmd))
+            for cmd in PATHS_ALLOWED:
+                self.assertEqual(_shell_call(cmd, 'model-routing:implementer-hard', cwd=project), (None, None), cmd)
+            self.assertEqual(_shell_call('python3 real.py', 'other', cwd=project), (None, None))
+
+    def test_read_only_agents_neither_edit_in_place_nor_clone_into_the_project(self):
+        for cmd in ('gawk -i inplace 1 a.py', 'git clone https://x/y ref', 'gh repo clone x/y'):
+            self.assertEqual(_shell_call(cmd)[0], 'deny', cmd)
+        for cmd in ('gawk 1 a.py', 'git clone https://x/y /tmp/ref', 'gh repo clone x/y /tmp/ref'):
+            self.assertEqual(_shell_call(cmd), (None, None), cmd)
+
+    def test_pages_on_the_local_network(self):
+        batch = {'actions': [{'name': 'navigate', 'input': {'url': 'http://10.0.0.2'}}]}
+        for tool, given, agent, want in (
+            ('WebFetch', {'url': 'http://192.168.0.10/a'}, 'model-routing:vision', 'deny'),
+            ('mcp__Claude_Browser__browser_batch', batch, 'model-routing:vision', 'deny'),
+            ('WebFetch', {'url': 'https://example.com'}, 'model-routing:vision', None),
+            ('mcp__Claude_Browser__navigate', {'url': 'localhost:3000'}, 'model-routing:vision', None),
+            ('WebFetch', {'url': 'http://192.168.0.10/a'}, 'my-agent', None),
+        ):
+            payload = {'tool_name': tool, 'agent_type': agent, 'agent_id': 'a1', 'tool_input': given}
+            self.assertEqual(guard.evaluate(payload)[0], want, payload)
+        self.assertEqual(guard.evaluate({'tool_name': 'WebFetch', 'tool_input': {'url': 'http://192.168.0.10'}}), (None, None))
+
+    def test_a_call_it_cannot_check_stops_only_covered_agents(self):
+        def run(text, **env):
+            out = io.StringIO()
+            with mock.patch.object(sys, 'stdin', mock.Mock(buffer=io.BytesIO(text.encode()))), mock.patch.dict(os.environ, env), \
+                    contextlib.redirect_stdout(out):
+                guard.main([])
+            return json.loads(out.getvalue())['hookSpecificOutput']['permissionDecision'] if out.getvalue() else None
+        ours, other = ('{"agent_id":"1","agent_type":"%s","tool_name":"Bash","tool_input":{"command":"ls"}}' % name for name in ('model-routing:vision', 'mine'))
+        main_session = '{"tool_name":"Bash","tool_input":{"command":"ls"}}'
+        self.assertIsNone(run(ours))
+        for broken in (False, True):
+            with mock.patch.object(guard, 'evaluate', side_effect=RuntimeError) if broken else contextlib.nullcontext():
+                cut = (lambda text: text) if broken else (lambda text: text[:-1])
+                self.assertEqual(run(cut(ours)), 'deny')
+                self.assertIsNone(run(cut(ours), MODEL_ROUTING_GUARD='off'))
+                self.assertIsNone(run(cut(other)))
+                self.assertEqual(run(cut(other), MODEL_ROUTING_GUARD='all'), 'deny')
+                self.assertIsNone(run(cut(main_session), MODEL_ROUTING_GUARD='all'))
+
     def test_guard_covers_every_shell_tool(self):
         for tool in guard.SHELL_TOOLS:
             self.assertEqual(_shell_call('ssh user@robot ls', 'model-routing:vision', tool)[0], 'deny', tool)
         self.assertEqual(_shell_call('& C:\\Windows\\System32\\OpenSSH\\ssh.exe h', 'model-routing:vision', 'PowerShell')[0], 'deny')
         with open(os.path.join(CLAUDE_DIR, 'hooks', 'hooks.json'), encoding='utf-8') as f:
             hooks = json.load(f)['hooks']
-        self.assertEqual(set(hooks['PreToolUse'][0]['matcher'].split('|')), guard.SHELL_TOOLS | {'Agent'})
+        self.assertEqual(set(hooks['PreToolUse'][0]['matcher'].split('|')), guard.SHELL_TOOLS | guard.URL_TOOLS | {'Agent'})
         for event in hooks.values():  # without python3 every tool call must still go ahead
             self.assertEqual([h['onFailure'] for m in event for h in m['hooks']], ['continue'])
 

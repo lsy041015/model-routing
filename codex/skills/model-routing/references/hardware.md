@@ -52,6 +52,8 @@ Hardware sits in the same column as Critical and overrides every signal below it
    permission in the agent file or the brief; they run offline tests or simulation
    only, and deploys are run by the user or the main session. Every agent file in
    both plugins carries this rule.
-4. **A real-device test is approved and run by a person.**
-5. **Fabrication CAD** is verified with a dimension table in numbers (designed vs.
+4. **ROS tests and simulations stay off the robot's network**, also in the main session:
+   `ROS_LOCALHOST_ONLY=1` and a `ROS_DOMAIN_ID` other than 0 in front of every command.
+5. **A real-device test is approved and run by a person.**
+6. **Fabrication CAD** is verified with a dimension table in numbers (designed vs.
    measured on the model), not by looking at a render.

@@ -297,7 +297,7 @@ built-in agents, your own agents or other plugins' agents.
 
 | Who | What it stops |
 |---|---|
-| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, `ansible`, CAN, GPIO and I2C tools, setting up a real CAN interface, serial / SPI / I2C / GPIO / HID device files, ROS commands that move a robot (`ros2 topic pub`, `ros2 service call`, ...), writing firmware (`openocd`, `esptool`, `pio run -t upload`, `make flash`, ...). ROS commands meant for a simulation look the same, so they are stopped too |
+| every agent of this plugin | `ssh`, `scp`, `sftp`, remote `rsync`, `ansible`, CAN, GPIO and I2C tools, setting up a real CAN interface, serial / SPI / I2C / GPIO / HID device files, ROS commands that move a robot (`ros2 topic pub`, `ros2 service call`, ...), writing firmware (`openocd`, `esptool`, `pio run -t upload`, `make flash`, ...), calls to another machine on the local network (`curl`, `nc`, `WebFetch`, the browser), Python and shell files that open a device or another machine themselves, and `ros2 run` / `ros2 launch`. A simulation started with `ROS_LOCALHOST_ONLY=1`, a `ROS_DOMAIN_ID` other than 0 and a word like `sim` or `gazebo` in its arguments goes through; publishing to one does not |
 | `reviewer`, `reviewer-lite`, `researcher` | the usual commands that change files, git state, a pull request (`gh`), installed packages or services. Reads, tests, and work on a copy in the temp folder go through; `git push` and publishing do not, even from there |
 | calls to this plugin's agents | a review sent to an agent that can edit, or an edit sent to a read-only one. An agent of this plugin starts only agents of this plugin, since the guard does not watch others. `effort: "max"` asks you first (in `claude -p`, where nobody can answer, it is refused) |
 
@@ -416,10 +416,11 @@ the `zstd` command installed, and says so when it skips them.
 - `--tokens` cost is a list-price estimate, for comparing agents only. Claude cache reads use the per-model rates from
   `references/costs.md`, cache writes are 1.25x input for 5 minutes and 2x for 1 hour, and Haiku's over-100K rate is ignored; Codex cached input is a flat
   0.1x of list price. It is not what a subscription plan bills.
-- `extractor` blocks connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
-  by id are covered only by its instructions.
-- The guard knows the usual commands, not everything that can change a project. Scripts, `python3 -c`, formatters (`black .`,
-  `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker`, `pkill`, `ros2 run`, `ros2 launch`, `ros2 bag play` and `make upload` get through, and so does a call to a device's web or API endpoint; only
+- `extractor`, `writer` and `vision` block connector write tools by their CLI names (`mcp__claude_ai_Gmail__send_message`, ...). Apps that name connectors
+  by id are covered only by the agents' instructions.
+- The guard knows the usual commands, not everything that can change a project. File changes made by scripts, `python3 -c`, formatters (`black .`,
+  `prettier --write`), `mkdir`, `tar x`, `curl -O`, `docker` and `pkill` get through. For devices it reads the Python or shell file a command starts, but not
+  the modules it imports, what `pytest` runs, Node or built programs, and it trusts a script's own `--mock` or `--sim` option. Only
   the agents' instructions cover those. It catches mistakes; it is not a sandbox.
 - AA's free API has no per-evaluation scores (Terminal-Bench), so the data is read from the web pages. If the page format changes, `refresh.py` stops with "no records found"; offline it says it could not
   read any page. It also stops, says why and
